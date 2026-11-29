@@ -142,9 +142,9 @@ fun rememberPostViewState(initial: PostViewDetent): PostViewState =
  * Disabled once collapsed, so back goes to the NavHost and its shrink-into-thumbnail transition.
  */
 @Composable
-fun PostDetentBackHandler(state: PostViewState) {
+fun PostDetentBackHandler(state: PostViewState, enabled: Boolean = true) {
     val scope = rememberCoroutineScope()
-    PredictiveBackHandler(enabled = state.isExpanded) { events ->
+    PredictiveBackHandler(enabled = enabled && state.isExpanded) { events ->
         val start = state.drag.offset.takeUnless { it.isNaN() } ?: 0f
         try {
             events.collect { event ->

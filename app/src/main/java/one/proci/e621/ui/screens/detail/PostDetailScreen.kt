@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import one.proci.e621.data.model.Post
 import one.proci.e621.data.palette.PostPalette
@@ -28,6 +29,9 @@ import one.proci.e621.data.settings.Site
 import one.proci.e621.ui.theme.PostTheme
 import one.proci.e621.ui.theme.ViewerBackground
 import one.proci.e621.ui.theme.viewerColorScheme
+
+/** Window width (the M3 medium breakpoint) from which the viewer goes two-pane. */
+private const val TwoPaneMinWidthDp = 600
 
 /** The post's palette: from the cache straight away if it's there, otherwise once it loads. */
 @Composable
@@ -108,7 +112,10 @@ fun PostDetailScreen(
     // is left to the NavHost so the predictive gesture can scrub the shrink-into-thumbnail
     // transition; the nav transition's target flips to PostExit as soon as that gesture starts,
     // which pauses a playing video just like tapping back does.
-    PostDetentBackHandler(viewState)
+    // Wide windows show the art and the details side by side, with no detent to close: the
+    // detent's state is kept (rotating back to portrait restores it) but back always leaves.
+    val twoPane = LocalConfiguration.current.screenWidthDp >= TwoPaneMinWidthDp
+    PostDetentBackHandler(viewState, enabled = !twoPane)
     val navScope = one.proci.e621.ui.navigation.LocalNavAnimatedScope.current
     val leaving = navScope?.transition?.targetState == androidx.compose.animation.EnterExitState.PostExit
     val active = screenActive && !leaving
@@ -206,6 +213,7 @@ fun PostDetailScreen(
                     videoPlaybackSpeed = videoPlaybackSpeed,
                     videoAutoplayEnabled = videoAutoplayEnabled,
                     highlightedTags = matchingBlacklistTags(post),
+                    twoPane = twoPane,
                 )
             }
         }

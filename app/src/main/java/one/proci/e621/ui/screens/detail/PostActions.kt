@@ -54,7 +54,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.filled.ThumbUp
+import one.proci.e621.ui.components.iconBurst
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -302,13 +306,31 @@ internal fun PostButtonGroup(
         // the row by weight instead; the vote segment gets more for its score.
         fun segment(weight: Float = 1f) = if (compact) Modifier.weight(weight).fillMaxHeight() else Modifier.fillMaxHeight()
         val upvoted = post.voteBy == 1
+        // Thumbs fly out when an upvote lands, but not when a page opens already upvoted.
+        var thumbsBurst by remember(post.id) { mutableIntStateOf(0) }
+        var wasUpvoted by remember(post.id) { mutableStateOf(upvoted) }
+        LaunchedEffect(upvoted) {
+            if (upvoted && !wasUpvoted) thumbsBurst++
+            wasUpvoted = upvoted
+        }
         ToggleButton(
             checked = upvoted,
             onCheckedChange = { controller.vote(1) },
             enabled = !controller.isVoting,
             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
             contentPadding = padding,
-            modifier = segment(1.6f),
+            modifier = segment(1.6f)
+                // Above the later segments, which would otherwise paint over the thumbs.
+                .zIndex(1f)
+                .iconBurst(
+                    trigger = thumbsBurst,
+                    icon = Icons.Filled.ThumbUp,
+                    colors = ThumbsBurstColors,
+                    count = 9,
+                    particleSize = if (compact) 13.dp else 16.dp,
+                    reach = if (compact) 30.dp else 40.dp,
+                    rise = 18.dp,
+                ),
         ) {
             Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.action_upvote), modifier = Modifier.size(iconSize))
             Spacer(Modifier.width(countGap))
@@ -427,9 +449,11 @@ internal fun CookieFavoriteButton(
     val morphProgress = remember(post.id) { Animatable(if (favorited) 1f else 0f) }
     val spin = remember(post.id) { Animatable(0f) }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    var starBurst by remember(post.id) { mutableIntStateOf(0) }
     LaunchedEffect(favorited) {
         val target = if (favorited) 1f else 0f
         if (morphProgress.targetValue == target) return@LaunchedEffect
+        if (favorited) starBurst++
         launch { spin.animateTo(spin.targetValue + if (favorited) 40f else -40f, spatial) }
         morphProgress.animateTo(target, spatial)
     }
@@ -437,6 +461,15 @@ internal fun CookieFavoriteButton(
 
     Box(
         modifier = modifier
+            // Before the clip, so the stars fly out past the cookie's edge.
+            .iconBurst(
+                trigger = starBurst,
+                icon = Icons.Filled.Star,
+                colors = StarBurstColors,
+                count = 12,
+                particleSize = size * 0.26f,
+                reach = size * 0.85f,
+            )
             .size(size)
             .graphicsLayer {
                 shape = MorphShape(morph, morphProgress.value, spin.value)
@@ -472,6 +505,12 @@ internal fun CookieFavoriteButton(
         }
     }
 }
+
+/** Gold, a paler gold and a warm white, so the star burst sparkles rather than reading as one blob. */
+private val StarBurstColors = listOf(FavoriteGold, Color(0xFFFFE082), Color(0xFFFFF8E1))
+
+/** Upvote greens, with a light one for contrast against the filled segment. */
+private val ThumbsBurstColors = listOf(ScoreHigh, Color(0xFF81C784), Color(0xFFC8E6C9))
 
 /** Pill fill for the viewer's dark surfaces; doesn't follow the light theme. */
 internal val PanelPillColor = Color.White.copy(alpha = 0.08f)

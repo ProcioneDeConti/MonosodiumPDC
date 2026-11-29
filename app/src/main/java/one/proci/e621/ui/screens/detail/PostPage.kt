@@ -7,8 +7,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import one.proci.e621.data.palette.PostPalette
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -164,6 +170,8 @@ internal fun PostPage(
     videoPlaybackSpeed: Float,
     videoAutoplayEnabled: Boolean,
     highlightedTags: Set<String>,
+    /** Wide window: art left, details right, both always shown. The detent is ignored. */
+    twoPane: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -187,6 +195,26 @@ internal fun PostPage(
             highlightedTags = highlightedTags,
         )
     }
+    if (twoPane) {
+        TwoPanePostPage(
+            post = post,
+            index = index,
+            total = total,
+            deps = deps,
+            palette = palette,
+            controller = controller,
+            tagActions = tagActions,
+            isCurrent = isCurrent,
+            loadAllowed = loadAllowed,
+            active = active,
+            chromeVisible = chromeVisible,
+            onToggleChrome = onToggleChrome,
+            videoLoopEnabled = videoLoopEnabled,
+            videoPlaybackSpeed = videoPlaybackSpeed,
+            videoAutoplayEnabled = videoAutoplayEnabled,
+        )
+        return
+    }
     val chrome by animateFloatAsState(if (chromeVisible) 1f else 0f, label = "chrome")
     val expanded = state.isExpanded
     val collapsed = state.isCollapsed
@@ -208,38 +236,8 @@ internal fun PostPage(
         val distance = (collapsedBentoTop - headerBottom).coerceAtLeast(1f)
         SideEffect { state.updateDistance(distance) }
 
-        // 1. Glow: the preview, blurred and scaled up behind everything. Modifier.blur needs API
-        //    31, so older versions get soft radial gradients of the art's swatches instead.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            PaletteGlow(palette.swatches)
-        } else if (post.preview.url != null) {
-            NetworkImage(
-                model = post.preview.url,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.4f
-                        scaleY = 1.4f
-                        alpha = 0.45f
-                    }
-                    .blur(48.dp),
-            )
-        }
-        // The dimming over the glow carries the scheme's tinted background (neutral when the art
-        // is grey), so the open details sit on the art's colour rather than plain charcoal.
-        val dim by animateColorAsState(
-            if (palette.seed != null) MaterialTheme.colorScheme.background else ViewerBackground,
-            animationSpec = tween(450),
-            label = "dim",
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = 0.35f + 0.45f * state.progress }
-                .background(dim),
-        )
+        // 1. Glow behind everything, dimmed further as the details open.
+        PageGlow(post, palette, dimAlpha = { 0.35f + 0.45f * state.progress })
 
         // 2. Art, laid out at the lerped rect.
         val detentDrag = if (post.isVideo || !chromeShown) {
@@ -391,6 +389,177 @@ internal fun PostPage(
     }
 }
 
+private val SidePaneMinWidth = 360.dp
+private val SidePaneMaxWidth = 460.dp
+
+/**
+ * The wide-window layout (tablets, foldables, landscape): the art on the left, the details pane on
+ * the right, both always shown. There's no detent here, so no drag, no header thumbnail and no
+ * docked actions; the artist row and the full-size actions head the pane's tile list instead.
+ * Tapping the art still toggles fullscreen, which slides the pane away and gives the art the window.
+ */
+@Composable
+private fun TwoPanePostPage(
+    post: Post,
+    index: Int,
+    total: Int,
+    deps: PostViewerDeps,
+    palette: PostPalette,
+    controller: PostActionsController,
+    tagActions: TagActions,
+    isCurrent: Boolean,
+    loadAllowed: Boolean,
+    active: Boolean,
+    chromeVisible: Boolean,
+    onToggleChrome: () -> Unit,
+    videoLoopEnabled: Boolean,
+    videoPlaybackSpeed: Float,
+    videoAutoplayEnabled: Boolean,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(ViewerBackground)) {
+        val paneWidth = (maxWidth * 0.4f).coerceIn(SidePaneMinWidth, SidePaneMaxWidth)
+        PageGlow(post, palette, dimAlpha = { 0.35f })
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                MediaViewer(
+                    post = post,
+                    isActive = active && isCurrent,
+                    videoLoopEnabled = videoLoopEnabled,
+                    videoPlaybackSpeed = videoPlaybackSpeed,
+                    videoAutoplayEnabled = videoAutoplayEnabled,
+                    onTap = onToggleChrome,
+                    onDismiss = deps.onBack,
+                    postActionsRepository = deps.postActionsRepository,
+                    siteName = deps.site.name,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .postSharedBounds(post.id, enabled = isCurrent && !post.isVideo),
+                )
+                FadingTopBar(
+                    visible = chromeVisible,
+                    onBack = deps.onBack,
+                    index = index,
+                    total = total,
+                    post = post,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+            }
+            AnimatedVisibility(
+                visible = chromeVisible,
+                enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+            ) {
+                val scrim = animatedDim(palette)
+                val listState = rememberLazyListState()
+                Box(
+                    modifier = Modifier
+                        .width(paneWidth)
+                        .fillMaxHeight()
+                        .background(scrim.copy(alpha = 0.55f))
+                        // A side nav bar or cutout in landscape sits on this pane's edge.
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
+                ) {
+                    BentoList(
+                        post = post,
+                        state = null,
+                        listState = listState,
+                        ctx = TileContext(post, deps, controller, tagActions, loadAllowed),
+                        topPadding = with(density) { WindowInsets.statusBars.getTop(this).toDp() } + 12.dp,
+                        bottomPadding = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() } + 16.dp,
+                        leading = {
+                            Column(modifier = Modifier.padding(horizontal = 4.dp)) {
+                                ArtistRow(post = post, deps = deps, tagActions = tagActions, swatches = palette.swatches)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    PostButtonGroup(
+                                        post = post,
+                                        controller = controller,
+                                        onOpenComments = deps.onOpenComments,
+                                        compact = false,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    CookieFavoriteButton(post = post, controller = controller, size = 56.dp, showCount = true)
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FadingTopBar(
+    visible: Boolean,
+    onBack: () -> Unit,
+    index: Int,
+    total: Int,
+    post: Post,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
+        TopBar(
+            onBack = onBack,
+            index = index,
+            total = total,
+            rating = post.rating,
+            soundWarning = "sound_warning" in post.allTags,
+        )
+    }
+}
+
+/**
+ * The page's backdrop: the preview, blurred and scaled up, under a dimming layer at [dimAlpha].
+ * Modifier.blur needs API 31, so older versions get soft radial gradients of the swatches instead.
+ */
+@Composable
+private fun PageGlow(post: Post, palette: PostPalette, dimAlpha: () -> Float) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        PaletteGlow(palette.swatches)
+    } else if (post.preview.url != null) {
+        NetworkImage(
+            model = post.preview.url,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = 1.4f
+                    scaleY = 1.4f
+                    alpha = 0.45f
+                }
+                .blur(48.dp),
+        )
+    }
+    val dim = animatedDim(palette)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = dimAlpha() }
+            .background(dim),
+    )
+}
+
+/**
+ * The scheme's tinted background (neutral when the art is grey), so the details sit on the art's
+ * colour rather than plain charcoal. Fades over as the palette arrives.
+ */
+@Composable
+private fun animatedDim(palette: PostPalette): Color {
+    val dim by animateColorAsState(
+        if (palette.seed != null) MaterialTheme.colorScheme.background else ViewerBackground,
+        animationSpec = tween(450),
+        label = "dim",
+    )
+    return dim
+}
+
 /**
  * Videos keep their player inside the media box, but a 72dp player with controls is no
  * thumbnail: once the details start opening, the preview fades in over it, and in the header
@@ -417,10 +586,16 @@ private fun VideoThumbCover(post: Post, state: PostViewState) {
 @Composable
 private fun BentoList(
     post: Post,
-    state: PostViewState,
+    /**
+     * The detent the list hands drags to and staggers its tiles in on. Null in two-pane, where
+     * there is none: the tiles just sit there, and [leading] (artist + actions) scrolls above them.
+     */
+    state: PostViewState?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     ctx: TileContext,
     bottomPadding: androidx.compose.ui.unit.Dp,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val rows = remember(post, ctx.deps.site) { layoutBento(bentoTiles(post, ctx.deps.site)) }
     // Stagger index of each row's first cell. Row 0 is the sliver peeking out while collapsed,
@@ -431,10 +606,11 @@ private fun BentoList(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(state.nestedScrollConnection),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = bottomPadding),
+            .then(if (state == null) Modifier else Modifier.nestedScroll(state.nestedScrollConnection)),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = topPadding, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (leading != null) item(key = "leading") { leading() }
         itemsIndexed(rows, key = { _, row -> row.cells.joinToString { it.kind.name } }) { rowIndex, row ->
             Row(
                 modifier = Modifier
@@ -443,13 +619,13 @@ private fun BentoList(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 row.cells.forEachIndexed { cellIndex, cell ->
-                    val stagger = if (rowIndex == 0) null else firstIndex[rowIndex] + cellIndex
+                    val stagger = if (rowIndex == 0 || state == null) null else firstIndex[rowIndex] + cellIndex
                     Box(
                         modifier = Modifier
                             .weight(cell.span.toFloat() / BENTO_COLUMNS)
                             .fillMaxHeight()
                             .then(
-                                if (stagger == null) {
+                                if (stagger == null || state == null) {
                                     Modifier
                                 } else {
                                     // Driven by the drag itself, not a timer, so the tiles rise

@@ -208,7 +208,9 @@ Each phase: bump the version (minor), add a What's New entry (only for user-visi
 - Loading inside tiles (comments preview, pool strip) uses **`RainbowSpinner` / rainbow components only**. If a wavy Expressive-style loader is wanted, build it as a rainbow variant in our components; never use stock Material indicators.
 - Pressed states on button-group segments come built in with `ButtonGroup` and the connected shapes. Only the docked compact variant needs its size tuned.
 
-### Later: two-pane layout for tablets and landscape
+### Two-pane layout for tablets and landscape (2.46.0, built)
+Built as `TwoPanePostPage` in `PostPage.kt`: the pane is 40% of the width, clamped to 360–460dp. The artist row and the full-size actions sit at the top of the pane's tile list. Tapping the art slides the pane away. Back always leaves the viewer.
+
 When the window width is ≥ 600dp (expanded/medium), put the art on the left and the bento on the right, both always visible. The detent is ignored and the drag is disabled. `PostPage` takes a `twoPane` flag. The tiles and `layoutBento` are reused unchanged, and only the column count may change.
 
 ---
