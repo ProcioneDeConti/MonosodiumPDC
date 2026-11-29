@@ -17,12 +17,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
 import one.proci.e621.data.model.Post
+import one.proci.e621.data.palette.PostPalette
+import one.proci.e621.data.palette.PostPaletteCache
 import one.proci.e621.data.repository.AvatarRepository
 import one.proci.e621.data.repository.PostActionsRepository
 import one.proci.e621.data.settings.Site
+import one.proci.e621.ui.theme.PostTheme
 import one.proci.e621.ui.theme.ViewerBackground
 import one.proci.e621.ui.theme.viewerColorScheme
+
+/** The post's palette: from the cache straight away if it's there, otherwise once it loads. */
+@Composable
+internal fun rememberPostPalette(post: Post, site: Site): PostPalette {
+    val context = LocalContext.current
+    val palette by produceState(
+        initialValue = PostPaletteCache.peek(site, post) ?: PostPalette.None,
+        site, post.id, post.preview.url,
+    ) {
+        // Keys can change under a live page (the list refreshed), so never keep the old post's colours.
+        val cached = PostPaletteCache.peek(site, post)
+        value = cached ?: PostPalette.None
+        if (cached == null) value = PostPaletteCache.get(context, site, post)
+    }
+    return palette
+}
 
 @Composable
 fun PostDetailScreen(
@@ -141,8 +162,20 @@ fun PostDetailScreen(
         )
     }
 
+    // Warm the palettes of the neighbours, so a swipe lands on an already-tinted page.
+    val context = LocalContext.current
+    LaunchedEffect(pagerState.currentPage, posts, site) {
+        val current = pagerState.currentPage
+        for (page in (current - 1)..(current + 1)) {
+            posts.getOrNull(page)?.let { PostPaletteCache.prefetch(context, site, it) }
+        }
+    }
+
+    // Remembered so the per-page PostTheme sees a stable base and doesn't refade on recomposition.
+    val appScheme = MaterialTheme.colorScheme
+    val viewerScheme = remember(appScheme) { viewerColorScheme(appScheme) }
     MaterialExpressiveTheme(
-        colorScheme = viewerColorScheme(MaterialTheme.colorScheme),
+        colorScheme = viewerScheme,
         motionScheme = MotionScheme.expressive(),
         shapes = MaterialTheme.shapes,
         typography = MaterialTheme.typography,
@@ -155,32 +188,38 @@ fun PostDetailScreen(
         ) { page ->
             val post = posts.getOrNull(page) ?: return@HorizontalPager
             val isCurrent = page == pagerState.currentPage
-            PostPage(
-                post = post,
-                index = page,
-                total = posts.size,
-                state = viewState,
-                deps = deps,
-                isCurrent = isCurrent,
-                loadAllowed = isCurrent && !pagerState.isScrollInProgress,
-                active = active,
-                chromeVisible = chromeVisible,
-                onToggleChrome = { chromeVisible = !chromeVisible },
-                videoLoopEnabled = videoLoopEnabled,
-                videoPlaybackSpeed = videoPlaybackSpeed,
-                videoAutoplayEnabled = videoAutoplayEnabled,
-                highlightedTags = matchingBlacklistTags(post),
-            )
+            val palette = rememberPostPalette(post, site)
+            PostTheme(seed = palette.seed) {
+                PostPage(
+                    post = post,
+                    index = page,
+                    total = posts.size,
+                    state = viewState,
+                    deps = deps,
+                    palette = palette,
+                    isCurrent = isCurrent,
+                    loadAllowed = isCurrent && !pagerState.isScrollInProgress,
+                    active = active,
+                    chromeVisible = chromeVisible,
+                    onToggleChrome = { chromeVisible = !chromeVisible },
+                    videoLoopEnabled = videoLoopEnabled,
+                    videoPlaybackSpeed = videoPlaybackSpeed,
+                    videoAutoplayEnabled = videoAutoplayEnabled,
+                    highlightedTags = matchingBlacklistTags(post),
+                )
+            }
         }
 
         if (commentsSheetVisible && currentPost != null) {
-            CommentsSheet(
-                post = currentPost,
-                postActionsRepository = postActionsRepository,
-                avatarRepository = avatarRepository,
-                onDismiss = { commentsSheetVisible = false },
-                onOpenProfile = onOpenProfile,
-            )
+            PostTheme(seed = rememberPostPalette(currentPost, site).seed) {
+                CommentsSheet(
+                    post = currentPost,
+                    postActionsRepository = postActionsRepository,
+                    avatarRepository = avatarRepository,
+                    onDismiss = { commentsSheetVisible = false },
+                    onOpenProfile = onOpenProfile,
+                )
+            }
         }
     }
 }

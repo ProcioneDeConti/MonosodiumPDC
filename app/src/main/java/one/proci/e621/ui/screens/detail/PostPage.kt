@@ -2,7 +2,11 @@ package one.proci.e621.ui.screens.detail
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import one.proci.e621.data.palette.PostPalette
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -150,6 +154,7 @@ internal fun PostPage(
     total: Int,
     state: PostViewState,
     deps: PostViewerDeps,
+    palette: PostPalette,
     isCurrent: Boolean,
     loadAllowed: Boolean,
     active: Boolean,
@@ -203,9 +208,11 @@ internal fun PostPage(
         val distance = (collapsedBentoTop - headerBottom).coerceAtLeast(1f)
         SideEffect { state.updateDistance(distance) }
 
-        // 1. Glow: the preview, blurred and scaled up behind everything (API 31+; Phase 2 adds a
-        //    palette gradient for older versions).
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && post.preview.url != null) {
+        // 1. Glow: the preview, blurred and scaled up behind everything. Modifier.blur needs API
+        //    31, so older versions get soft radial gradients of the art's swatches instead.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            PaletteGlow(palette.swatches)
+        } else if (post.preview.url != null) {
             NetworkImage(
                 model = post.preview.url,
                 contentDescription = null,
@@ -220,11 +227,18 @@ internal fun PostPage(
                     .blur(48.dp),
             )
         }
+        // The dimming over the glow carries the scheme's tinted background (neutral when the art
+        // is grey), so the open details sit on the art's colour rather than plain charcoal.
+        val dim by animateColorAsState(
+            if (palette.seed != null) MaterialTheme.colorScheme.background else ViewerBackground,
+            animationSpec = tween(450),
+            label = "dim",
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = 0.35f + 0.45f * state.progress }
-                .background(ViewerBackground),
+                .background(dim),
         )
 
         // 2. Art, laid out at the lerped rect.
@@ -369,6 +383,7 @@ internal fun PostPage(
                     controller = controller,
                     tagActions = tagActions,
                     state = state,
+                    swatches = palette.swatches,
                     modifier = Modifier.onSizeChanged { bottomBlockHeight = it.height },
                 )
             }
@@ -440,6 +455,7 @@ private fun BottomBlock(
     controller: PostActionsController,
     tagActions: TagActions,
     state: PostViewState,
+    swatches: List<Color>,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -449,7 +465,7 @@ private fun BottomBlock(
             .anchoredDraggable(state.drag, Orientation.Vertical)
             .padding(horizontal = 16.dp),
     ) {
-        ArtistRow(post = post, deps = deps, tagActions = tagActions)
+        ArtistRow(post = post, deps = deps, tagActions = tagActions, swatches = swatches)
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -494,7 +510,7 @@ private fun BottomBlock(
 }
 
 @Composable
-private fun ArtistRow(post: Post, deps: PostViewerDeps, tagActions: TagActions) {
+private fun ArtistRow(post: Post, deps: PostViewerDeps, tagActions: TagActions, swatches: List<Color>) {
     val artists = post.primaryArtists(deps.site)
     val first = artists.firstOrNull() ?: return
     var pickerOpen by remember(post.id) { mutableStateOf(false) }
@@ -536,6 +552,10 @@ private fun ArtistRow(post: Post, deps: PostViewerDeps, tagActions: TagActions) 
                     )
                 }
             }
+            if (swatches.size >= 3) {
+                Spacer(Modifier.width(10.dp))
+                SwatchStrip(swatches)
+            }
         }
         DropdownMenu(expanded = pickerOpen, onDismissRequest = { pickerOpen = false }) {
             artists.forEach { name ->
@@ -554,6 +574,54 @@ private fun ArtistRow(post: Post, deps: PostViewerDeps, tagActions: TagActions) 
             expanded = tagMenuOpen,
             onDismiss = { tagMenuOpen = false },
         )
+    }
+}
+
+/** The art's main colours as small dots, most common first. Decorative. */
+@Composable
+private fun SwatchStrip(swatches: List<Color>, modifier: Modifier = Modifier) {
+    val ring = Color.White.copy(alpha = 0.25f)
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        swatches.forEach { color ->
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .background(ring, CircleShape)
+                    .padding(1.dp)
+                    .background(color, CircleShape),
+            )
+        }
+    }
+}
+
+/**
+ * The glow for API 28–30, where Modifier.blur is a no-op: large, soft radial gradients of the
+ * art's swatches placed around the page. Without a palette (still loading, or no preview) it
+ * draws nothing and the page stays the plain viewer background.
+ */
+@Composable
+private fun PaletteGlow(swatches: List<Color>) {
+    if (swatches.isEmpty()) return
+    // Anchor points as fractions of the page, roughly where the art's regions would bleed out.
+    val anchors = remember {
+        listOf(
+            androidx.compose.ui.geometry.Offset(0.2f, 0.25f),
+            androidx.compose.ui.geometry.Offset(0.85f, 0.6f),
+            androidx.compose.ui.geometry.Offset(0.3f, 0.9f),
+        )
+    }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val radius = size.maxDimension * 0.7f
+        swatches.take(anchors.size).forEachIndexed { i, color ->
+            val center = androidx.compose.ui.geometry.Offset(size.width * anchors[i].x, size.height * anchors[i].y)
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(color.copy(alpha = 0.55f), color.copy(alpha = 0f)),
+                    center = center,
+                    radius = radius,
+                ),
+            )
+        }
     }
 }
 
