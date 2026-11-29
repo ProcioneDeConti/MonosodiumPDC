@@ -1,23 +1,15 @@
 ﻿package one.proci.e621.ui.screens.grid
 
 import androidx.compose.animation.togetherWith
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,7 +24,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,23 +89,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -124,7 +109,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
@@ -138,7 +122,6 @@ import one.proci.e621.data.repository.TagSuggestionRepository
 import one.proci.e621.data.settings.Site
 import one.proci.e621.data.util.loadGreetings
 import one.proci.e621.ui.components.PostGridBody
-import one.proci.e621.ui.components.RainbowStripeColors
 import one.proci.e621.ui.theme.RatingExplicit
 import one.proci.e621.ui.theme.RatingQuestionable
 import one.proci.e621.ui.theme.RatingSafe
@@ -147,10 +130,8 @@ import one.proci.e621.ui.theme.TagCharacter
 import one.proci.e621.ui.theme.TagCopyright
 import one.proci.e621.ui.theme.TagGeneral
 import one.proci.e621.ui.theme.TagSpecies
-import one.proci.e621.ui.theme.ViewerBackground
 import one.proci.e621.ui.theme.CardShape
 import one.proci.e621.ui.theme.ChipShape
-import one.proci.e621.ui.theme.DialogShape
 import one.proci.e621.ui.theme.PillShape
 
 /** Shared height for the search field and its icon row, for a unified look. */
@@ -163,9 +144,6 @@ private val SuggestionsMaxHeight = 260.dp
 // otherwise-empty input always reaches onValueChange (soft keyboards often swallow backspace on a
 // truly empty field instead of delivering it as a KeyEvent).
 private const val BackspaceAnchor = "\u200B"
-
-/** Easter egg trigger word - deliberately not a real e621 tag. */
-private const val EasterEggWord = "cooter"
 
 private data class SearchTag(val name: String, val negative: Boolean, val category: TagCategory? = null) {
     val token: String get() = if (negative) "-$name" else name
@@ -363,11 +341,11 @@ private fun SearchTopBar(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     val eggCoroutineScope = rememberCoroutineScope()
-    val eggMessage = stringResource(R.string.easter_egg_snackbar)
+    val eggMessages = stringArrayResource(R.array.easter_egg_snackbars)
 
     fun triggerEasterEgg() {
         showEggDialog = true
-        eggCoroutineScope.launch { snackbarHostState.showSnackbar(eggMessage) }
+        eggCoroutineScope.launch { snackbarHostState.showSnackbar(eggMessages.random()) }
     }
 
     fun setField(newTags: List<SearchTag>, text: String) {
@@ -436,6 +414,10 @@ private fun SearchTopBar(
         setField(tags + SearchTag(suggestion.name, negative, suggestion.tagCategory), "")
     }
 
+    // Hot/cold: each correct letter on the way to the magic word lights up and ticks.
+    val eggTyped = eggProgress(inputText())
+    EggTypingHaptics(eggTyped)
+
     // Live typing straight into "cooter" (no space needed) triggers the egg immediately and
     // clears the field, so the word itself never lingers as a fake search chip.
     LaunchedEffect(inputText()) {
@@ -450,14 +432,9 @@ private fun SearchTopBar(
     // keystroke, and any in-flight request for stale text is dropped.
     LaunchedEffect(inputText()) {
         val prefix = inputText().removePrefix("-").trim()
-        val lowerPrefix = prefix.lowercase()
         // Close to (but not yet) the magic word: tease it instead of showing real suggestions,
         // without ever revealing/offering the word itself.
-        if (lowerPrefix.isNotEmpty() &&
-            EasterEggWord.startsWith(lowerPrefix) &&
-            lowerPrefix.length >= EasterEggWord.length - 2 &&
-            lowerPrefix != EasterEggWord
-        ) {
+        if (eggProgress(prefix) >= EasterEggWord.length - 2) {
             almostThereHint = true
             suggestions = emptyList()
             return@LaunchedEffect
@@ -563,6 +540,7 @@ private fun SearchTopBar(
                                 value = fieldValue,
                                 onValueChange = ::handleFieldChange,
                                 singleLine = true,
+                                visualTransformation = EggRainbowTransformation(eggTyped),
                                 textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurfaceVariant),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -631,11 +609,7 @@ private fun SearchTopBar(
                         .background(MaterialTheme.colorScheme.surfaceVariant, CardShape)
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.easter_egg_almost_there),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    EggProgressHint(eggTyped)
                 }
             }
         } else if (isFocused && suggestions.isNotEmpty()) {
@@ -758,89 +732,5 @@ private fun SearchTagChip(
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Text(text = tag.display, color = categoryContentColor(tag.category), fontSize = 12.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun EasterEggDialog(onDismiss: () -> Unit) {
-    // res/raw is a plain byte stream, not a drawable, so it has to be decoded by hand rather than
-    // via painterResource - and Coil's AsyncImage silently failed to load it too, since this app's
-    // custom ImageLoader only registers a network fetcher, with nothing that resolves
-    // android.resource:// URIs. A real drawable resource (res/drawable/egg.png, referenced as
-    // painterResource(R.drawable.egg)) is the conventional/correct place for a static image like
-    // this going forward - res/raw is meant for arbitrary non-image files.
-    val context = LocalContext.current
-    val eggBitmap = remember {
-        context.resources.openRawResource(R.raw.egg).use(BitmapFactory::decodeStream).asImageBitmap()
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(DialogShape)
-                .background(ViewerBackground)
-                .padding(16.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(CardShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                ScrollingRainbowBackground(modifier = Modifier.fillMaxSize())
-                Image(
-                    bitmap = eggBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * An infinitely, seamlessly scrolling rainbow flag - equal-width solid stripes drawn directly as
- * rectangles (rather than a multi-stop gradient Brush, which turned out unreliable here - some
- * stops weren't rendering and the tile seam showed a gap), so there's no shader-stop ambiguity:
- * what you see is exactly the [RainbowStripeColors] list, tiled edge-to-edge with a 1px overlap
- * between rectangles to paper over any antialiasing seam, including where the last stripe wraps
- * back around to the first.
- */
-@Composable
-private fun ScrollingRainbowBackground(modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "rainbow")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(6000, easing = LinearEasing)),
-        label = "rainbowProgress",
-    )
-    Canvas(modifier = modifier.clipToBounds()) {
-        // Oversized (2x) and rotated 45deg, so the diagonal sweep still fully covers every corner
-        // of the visible area once rotated - a same-size square would leave gaps at the corners.
-        val overW = size.width * 2f
-        val overH = size.height * 2f
-        val shiftPx = progress * overW
-        val n = RainbowStripeColors.size
-        val stripeWidth = overW / n
-        val left = center.x - overW / 2f
-        val top = center.y - overH / 2f
-
-        rotate(degrees = 45f, pivot = center) {
-            for (tile in 0..1) {
-                val tileLeft = left - shiftPx + tile * overW
-                for (i in 0 until n) {
-                    drawRect(
-                        color = RainbowStripeColors[i],
-                        topLeft = Offset(tileLeft + i * stripeWidth, top),
-                        size = Size(stripeWidth + 1f, overH),
-                    )
-                }
-            }
-        }
     }
 }

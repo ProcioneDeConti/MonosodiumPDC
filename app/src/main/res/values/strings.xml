@@ -430,8 +430,25 @@
     <string name="settings_credits_copyright">© %1$s Procione DeConti</string>
     <string name="settings_credits_handle">@ProcioneDeConti</string>
 
-    <string name="easter_egg_snackbar">Ah ah ah! You DID say the magic word</string>
+    <string-array name="easter_egg_snackbars">
+        <item>Ah ah ah! You DID say the magic word</item>
+        <item>Ah ah ah! Magic word accepted</item>
+        <item>Access granted. Somebody\'s been practising</item>
+        <item>Ah ah ah! …oh. Oh, that IS the magic word</item>
+        <item>Security breach detected: a raccoon</item>
+    </string-array>
+    <string name="easter_egg_warmer">Warmer…</string>
     <string name="easter_egg_almost_there">Almost there…</string>
+    <string name="egg_card_name">Procione</string>
+    <string name="egg_card_rarity">★ Secret rare</string>
+    <string name="egg_card_rarity_shiny">★★ Shiny secret rare</string>
+    <string name="egg_card_number">#001/001</string>
+    <string name="egg_tap_hint">Tap to pet</string>
+    <string name="egg_pet_5">Hehe, that tickles</string>
+    <string name="egg_pet_10">Wheee!</string>
+    <string name="egg_pet_25">Okay, okay, you\'re his favourite now</string>
+    <string name="egg_pet_50">Whoa… it went shiny!</string>
+    <string name="egg_pet_100">Shouldn\'t you be browsing?</string>
 
     <string name="messages_title">Messages</string>
     <string name="messages_none">No messages yet.</string>

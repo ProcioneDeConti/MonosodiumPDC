@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-/** Distinct flag-style ROYGBIV stripes - shared with the easter egg's [one.proci.e621.ui.screens.grid.PostGridScreen] background. */
+/** Distinct flag-style ROYGBIV stripes - shared with the easter egg card in ui/screens/grid/EasterEgg.kt. */
 val RainbowStripeColors = listOf(
     Color(0xFFFF0000), Color(0xFFFF7F00), Color(0xFFFFFF00), Color(0xFF00FF00),
     Color(0xFF00BFFF), Color(0xFF4B0082), Color(0xFF8F00FF),
