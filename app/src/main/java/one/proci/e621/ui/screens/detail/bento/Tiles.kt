@@ -305,8 +305,9 @@ private fun ScoreTile(ctx: TileContext) {
             onClick = { menuOpen = true },
             onLongClick = { showCounts = !showCounts },
         ) {
+            // Fills and centres within a row stretched to its partner's height.
             Box(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
                 ScoreRing(up = score.up, down = -score.down, modifier = Modifier.size(64.dp))
@@ -389,9 +390,12 @@ private fun FavoritesTile(ctx: TileContext) {
         onClick = { if (!ctx.controller.isFavoriting) ctx.controller.toggleFavorite() },
         onClickLabel = stringResource(R.string.action_favorite),
     ) {
+        // Fills and centres: the tile is stretched to its row partner's height (usually the
+        // taller Species tile), so top-aligned content left a gap underneath.
         Column(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
             Icon(
                 if (favorited) Icons.Filled.Star else Icons.Filled.StarBorder,
