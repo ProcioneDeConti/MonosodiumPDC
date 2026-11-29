@@ -1,5 +1,6 @@
 package one.proci.e621.ui.screens.sets
 
+import one.proci.e621.ui.components.postCountSubtitle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ fun PostSetContentScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                subtitle = { if (!state.isLoading) Text(postCountSubtitle(state.posts.size, if (state.blacklistDisabled) 0 else state.blacklistedIds.size)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))

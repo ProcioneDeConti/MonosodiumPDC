@@ -1,5 +1,6 @@
 package one.proci.e621.ui.screens.recovered
 
+import one.proci.e621.ui.components.postCountSubtitle
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -38,6 +39,7 @@ fun RecoveredScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.recovered_title)) },
+                subtitle = { if (!state.isLoading) Text(postCountSubtitle(state.posts.size, if (state.blacklistDisabled) 0 else state.blacklistedIds.size)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))

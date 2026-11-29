@@ -502,6 +502,7 @@
         entries in each array - drop the oldest pair once there are more than 10.
     -->
     <string-array name="whats_new_versions">
+        <item>2.55.0</item>
         <item>2.50.1</item>
         <item>2.47.0</item>
         <item>2.42.1</item>
@@ -511,9 +512,9 @@
         <item>2.7.4</item>
         <item>2.7.0</item>
         <item>2.6.4</item>
-        <item>2.6.3</item>
     </string-array>
     <string-array name="whats_new_entries">
+        <item>• A fresh Material 3 Expressive look across the whole app, with springier motion and transitions.\n• Rainbow loaders now wave and morph instead of just spinning.\n• The tab bar floats as a pill above your content, and multi-select actions sit in a floating toolbar (long-press a button to see what it does).\n• On tablets and phones held sideways, the tabs move to a rail along the side.\n• Screen titles start large and shrink as you scroll. Pools, sets and collections show their post count (and how many the blacklist hid) under the title.</item>
         <item>• New: Explore tags, a starry map of related tags. Open it from You &gt; Explore tags, from \"Explore from here\" in any tag\'s menu, or with the sparkle button above search results.\n• Tap stars to build a search as you go: each one links into your chain and brings its own related tags into view. Long-press a star to exclude it or open the usual tag menu, and twist with two fingers to turn the sky in 3D.\n• See a post count and preview thumbnails as you pick, then hit Search to dive in.\n• Prefer plain chips? The list button shows the same tags as a list. On tablets and in landscape, your search sits in a panel beside the sky.</item>
         <item>• A new post viewer: the picture gets the screen, with the artist, a vote / comments / save / share button group and a favourite button along the bottom.\n• Drag up (or tap the handle) to open the details: the picture shrinks into the header and everything about the post is laid out as tiles - artist, score, favourites, species, comments with the latest one, the pool with its neighbouring posts, tags (tap to show all), file, upload, sources, relationships, description and a More tile with the rest. Drag down or press back to close.\n• Swiping to the next post keeps the details open, and a new Settings option can open every post that way.\n• The viewer takes its colours from each post\'s art: the tiles, buttons and background are tinted to match, with the art\'s main colours shown beside the artist. Mostly grey or black-and-white posts keep the usual colours.\n• Posts with sound now show a warning icon in the top bar.\n• Livelier motion: the favourite button morphs from a circle into a cookie and spins when you tap it, tiles rise in one after another as you drag the details open, the score ring sweeps in, and the Favourites tile flips over as it turns gold. Favouriting sends out a little burst of stars, and upvoting a splash of thumbs.\n• On tablets, foldables and in landscape, the picture and its details sit side by side, with no dragging needed. Tap the picture to hide the details and see it full screen.</item>
         <item>• Fixed browsing, search, favorites and Popular after e621 switched to its new posts API format.\n• Tags in the new Contributors category now show up in their own section on a post.\n• Your own up/down votes now show correctly on posts and comments.</item>
@@ -530,7 +531,6 @@
         <item>• Smoother grid scrolling and lower memory use while browsing.\n• Fixed a bug that could prevent saving images/videos to your device on Android 9.\n• Various under-the-hood efficiency and cleanup improvements.</item>
         <item>• New Cloud Backup toggle (Settings &gt; Backup &amp; Restore) - turn off Android\'s automatic Google account backup if you\'d rather your account/settings never leave this device, with a warning if your device has no screen lock (which weakens that backup\'s encryption).\n• Uninstalling now offers a \"Keep app data\" option.</item>
         <item>• Lowered the minimum required Android version from 14 down to 9 - this app now runs on far more devices, so feel free to share it with friends on older phones.</item>
-        <item>• See what\'s changed after every update, right here - reopen anytime from Settings &gt; Updates.\n• Manually check whether a newer version is available, from Settings &gt; Updates.\n• General stability and compatibility improvements.</item>
     </string-array>
 
     <string name="settings_check_updates">Check for Updates</string>
@@ -776,4 +776,14 @@
     <string name="source_logins_sign_out">Sign out</string>
     <string name="source_login_title_fa">Sign in to Fur Affinity</string>
     <string name="close">Close</string>
+    <plurals name="topbar_post_count">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
+    </plurals>
+    <plurals name="topbar_post_count_hidden">
+        <item quantity="one">%1$d post · %2$d hidden</item>
+        <item quantity="other">%1$d posts · %2$d hidden</item>
+    </plurals>
+    <string name="topbar_artist">Artist</string>
+    <string name="topbar_from">From %1$s</string>
 </resources>

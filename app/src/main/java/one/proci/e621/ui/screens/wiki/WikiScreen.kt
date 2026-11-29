@@ -1,5 +1,8 @@
 package one.proci.e621.ui.screens.wiki
 
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import one.proci.e621.ui.components.RainbowSpinner
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -26,7 +29,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +64,14 @@ fun WikiScreen(
     val selected = state.selected
     BackHandler(enabled = selected != null, onBack = onCloseSelected)
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            MediumFlexibleTopAppBar(
+                scrollBehavior = scrollBehavior,
                 title = { Text(selected?.displayTitle ?: stringResource(R.string.wiki_title)) },
+                subtitle = if (selected != null) ({ Text(stringResource(R.string.wiki_title)) }) else null,
                 navigationIcon = {
                     IconButton(onClick = { if (selected != null) onCloseSelected() else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))

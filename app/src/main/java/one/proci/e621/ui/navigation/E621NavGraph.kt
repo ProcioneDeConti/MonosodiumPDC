@@ -3,7 +3,11 @@ package one.proci.e621.ui.navigation
 import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -309,11 +313,29 @@ fun E621NavGraph(
     // subsequent search pushes a brand new "search/{id}/{query}" entry rather than mutating a
     // shared/hoisted screen, so no matter how many tag-search hops you make, Back always steps
     // back through exactly what you saw, one page at a time - like browser history.
+    // Wide windows (tablets, phones held sideways) swap the bottom dock for a start-edge rail.
+    val useRail = LocalConfiguration.current.screenWidthDp >= NavRailMinWidthDp
+    val showRail = useRail && currentTab != null
+    Row(Modifier.fillMaxSize()) {
+    if (useRail && currentTab != null) {
+        AppNavRail(
+            current = currentTab,
+            youBadgeCount = notifications.unreadMessageCount,
+            youBadgeDot = notifications.forumUnread,
+            avatarUrl = ownAvatarUrl,
+            onSelect = ::navigateToTab,
+        )
+    }
     Scaffold(
+        // The rail already pads for the start-side cutout / 3-button bar, so screens beside it
+        // mustn't pad for it again.
+        modifier = Modifier
+            .weight(1f)
+            .then(if (showRail) Modifier.consumeWindowInsets(NavRailInsets.only(WindowInsetsSides.Start)) else Modifier),
         // Screens handle their own system-bar insets; this Scaffold only reserves the bar's space.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (currentTab != null) {
+            if (currentTab != null && !useRail) {
                 AppBottomBar(
                     current = currentTab,
                     youBadgeCount = notifications.unreadMessageCount,
@@ -1243,6 +1265,7 @@ fun E621NavGraph(
         contentAlignment = Alignment.BottomEnd,
     ) {
         one.proci.e621.ui.components.RecoveryQueuePanel(modifier = Modifier.padding(12.dp))
+    }
     }
     }
     }
