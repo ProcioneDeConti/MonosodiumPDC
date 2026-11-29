@@ -88,21 +88,20 @@ import one.proci.e621.ui.theme.SheetShape
 import one.proci.e621.ui.theme.CardShape
 import one.proci.e621.ui.theme.tabular
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * The More tile: the post's status when it isn't plainly active, every action the old ⓘ sheet
+ * had (as pills), then the remaining facts as tap-to-copy rows. The dialogs those actions open
+ * live here too, unchanged from the sheet.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PostInfoSheet(
+internal fun MoreTileContent(
     post: Post,
     postActionsRepository: PostActionsRepository,
     postSetRepository: one.proci.e621.data.repository.PostSetRepository?,
     localCollectionStore: one.proci.e621.data.settings.LocalCollectionStore?,
-    wikiRepository: one.proci.e621.data.repository.WikiRepository?,
-    onDismiss: () -> Unit,
-    onOpenComments: () -> Unit,
-    onSearch: (String) -> Unit,
-    onOpenPool: (Long) -> Unit,
     site: Site,
 ) {
-    val sheetState = rememberModalBottomSheetState()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,198 +118,89 @@ internal fun PostInfoSheet(
     var showAddToSetDialog by remember(post.id) { mutableStateOf(false) }
     var showAddToCollectionDialog by remember(post.id) { mutableStateOf(false) }
     var showHistoryDialog by remember(post.id) { mutableStateOf(false) }
+    val copiedTagsMessage = stringResource(R.string.info_copied)
 
-    // The sheet's own Surface is painted in the accent color and shaped with the standard
-    // rounded-top corners; the actual content sits in an inner surface inset by a few dp, which
-    // leaves a ring of accent color tracing that curve rather than a flat bar sitting inside it.
-    val sheetShape = SheetShape
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = sheetShape,
-        containerColor = MaterialTheme.colorScheme.primary,
-        dragHandle = null,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 5.dp)
-                .clip(SheetShape)
-                .background(ViewerBackground),
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 10.dp)
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 32.dp, height = 4.dp)
-                    .background(Color.White.copy(alpha = 0.4f), PillShape),
-            )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 32.dp),
-        ) {
-            Text(
-                stringResource(R.string.info_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PillAction(
-                    icon = Icons.Filled.ContentCopy,
-                    label = stringResource(R.string.copy_tags),
-                    onClick = { clipboard.setText(AnnotatedString(post.allTags.joinToString(" "))) },
-                )
-                PillAction(
-                    icon = Icons.Filled.Public,
-                    label = stringResource(R.string.view_on_e621, site.displayName),
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${site.webBaseUrl}/posts/${post.id}")))
-                        }
-                    },
-                )
-                PillAction(
-                    icon = Icons.Filled.DataObject,
-                    label = stringResource(R.string.view_raw_json),
-                    onClick = {
-                        showJsonDialog = true
-                        if (jsonText == null && !jsonLoading) {
-                            jsonLoading = true
-                            jsonError = null
-                            scope.launch {
-                                runCatching { postActionsRepository.fetchRawJson(post.id) }
-                                    .onSuccess { jsonText = it }
-                                    .onFailure { e -> jsonError = String.format(jsonFailedTemplate, e.message ?: e.toString()) }
-                                jsonLoading = false
-                            }
-                        }
-                    },
-                )
-                PillAction(
-                    icon = Icons.AutoMirrored.Filled.Comment,
-                    label = stringResource(R.string.action_comments),
-                    onClick = onOpenComments,
-                )
-                PillAction(
-                    icon = Icons.Filled.Flag,
-                    label = stringResource(R.string.post_flag_action),
-                    onClick = { showFlagDialog = true },
-                )
-                PillAction(
-                    icon = Icons.Filled.History,
-                    label = stringResource(R.string.post_history_action),
-                    onClick = { showHistoryDialog = true },
-                )
-                if (postSetRepository != null) {
-                    PillAction(
-                        icon = Icons.Filled.PlaylistAdd,
-                        label = stringResource(R.string.add_to_set_action),
-                        onClick = { showAddToSetDialog = true },
-                    )
-                }
-                if (localCollectionStore != null) {
-                    PillAction(
-                        icon = Icons.Filled.Collections,
-                        label = stringResource(R.string.add_to_collection_action),
-                        onClick = { showAddToCollectionDialog = true },
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Rows grouped on a card so the facts read as one block, distinct from the actions above
-            // and the relationships/sources/description below.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(CardShape)
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            ) {
-            InfoRow(stringResource(R.string.info_post_id), "#${post.id}")
-            InfoRow(stringResource(R.string.info_dimensions), "${post.file.width} × ${post.file.height}")
-            InfoRow(stringResource(R.string.info_file_size), formatFileSize(post.file.size))
-            InfoRow(stringResource(R.string.info_file_type), post.extension.uppercase())
-            post.file.md5?.let { InfoRow(stringResource(R.string.info_md5), it) }
-            post.uploaderId?.let { InfoRow(stringResource(R.string.info_uploader), "#$it") }
-            post.approverId?.let { InfoRow(stringResource(R.string.info_approver), "#$it") }
-            post.createdAt?.let { InfoRow(stringResource(R.string.info_created), it.take(10)) }
-            post.updatedAt?.let { InfoRow(stringResource(R.string.info_updated), it.take(10)) }
-            InfoRow(stringResource(R.string.info_comments), "${post.commentCount}")
-            InfoRow(stringResource(R.string.info_favorites), "${post.favCount}")
-            InfoRow(stringResource(R.string.score), "+${post.score.up} / ${post.score.down} / ${post.score.total}")
+    Column(modifier = Modifier.fillMaxWidth()) {
+        val inactive = post.flags.deleted || post.flags.pending || post.flags.flagged
+        if (inactive) {
             StatusInfoRow(post)
-            }
             if (post.flags.flagged) {
                 FlagReasonBox(postId = post.id, postActionsRepository = postActionsRepository)
             }
-            RelationshipsRow(post = post, onSearch = onSearch)
-            if (post.pools.isNotEmpty()) {
-                Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    Text(
-                        stringResource(R.string.info_pools),
-                        color = Color.White.copy(alpha = 0.6f),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    FlowRow(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        post.pools.forEach { poolId ->
-                            RelationshipChip("#$poolId") { onOpenPool(poolId) }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PillAction(
+                icon = Icons.Filled.ContentCopy,
+                label = stringResource(R.string.copy_tags),
+                onClick = {
+                    clipboard.setText(AnnotatedString(post.allTags.joinToString(" ")))
+                    Toast.makeText(context, copiedTagsMessage, Toast.LENGTH_SHORT).show()
+                },
+            )
+            PillAction(
+                icon = Icons.Filled.Public,
+                label = stringResource(R.string.view_on_e621, site.displayName),
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("${site.webBaseUrl}/posts/${post.id}")))
+                    }
+                },
+            )
+            if (postSetRepository != null) {
+                PillAction(
+                    icon = Icons.Filled.PlaylistAdd,
+                    label = stringResource(R.string.add_to_set_action),
+                    onClick = { showAddToSetDialog = true },
+                )
+            }
+            if (localCollectionStore != null) {
+                PillAction(
+                    icon = Icons.Filled.Collections,
+                    label = stringResource(R.string.add_to_collection_action),
+                    onClick = { showAddToCollectionDialog = true },
+                )
+            }
+            PillAction(
+                icon = Icons.Filled.History,
+                label = stringResource(R.string.post_history_action),
+                onClick = { showHistoryDialog = true },
+            )
+            PillAction(
+                icon = Icons.Filled.DataObject,
+                label = stringResource(R.string.view_raw_json),
+                onClick = {
+                    showJsonDialog = true
+                    if (jsonText == null && !jsonLoading) {
+                        jsonLoading = true
+                        jsonError = null
+                        scope.launch {
+                            runCatching { postActionsRepository.fetchRawJson(post.id) }
+                                .onSuccess { jsonText = it }
+                                .onFailure { e -> jsonError = String.format(jsonFailedTemplate, e.message ?: e.toString()) }
+                            jsonLoading = false
                         }
                     }
-                }
-            }
-
-            if (post.sources.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(stringResource(R.string.info_sources), style = MaterialTheme.typography.titleSmall, color = Color.White)
-                post.sources.forEach { src ->
-                    Text(
-                        src,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(top = 6.dp)
-                            .clickable {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(src))) }
-                            },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(stringResource(R.string.info_description), style = MaterialTheme.typography.titleSmall, color = Color.White)
-            if (post.description.isBlank()) {
-                Text(
-                    stringResource(R.string.info_no_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            } else {
-                DTextView(
-                    text = post.description,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Color.White.copy(alpha = 0.85f)),
-                    modifier = Modifier.padding(top = 6.dp),
-                    wikiPreview = wikiRepository?.let { repo -> { title -> repo.fetchPage(title)?.body } },
-                )
-            }
+                },
+            )
+            PillAction(
+                icon = Icons.Filled.Flag,
+                label = stringResource(R.string.post_flag_action),
+                onClick = { showFlagDialog = true },
+            )
         }
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        InfoRow(stringResource(R.string.info_post_id), "#${post.id}")
+        post.file.md5?.let { InfoRow(stringResource(R.string.info_md5), it) }
+        post.approverId?.let { InfoRow(stringResource(R.string.info_approver), "#$it") }
+        post.updatedAt?.let { InfoRow(stringResource(R.string.info_updated), it.take(10)) }
     }
-
     if (showJsonDialog) {
         AlertDialog(
             onDismissRequest = { showJsonDialog = false },
@@ -547,7 +437,7 @@ private fun PillAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+internal fun InfoRow(label: String, value: String) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val copiedMessage = stringResource(R.string.info_copied)
@@ -581,7 +471,7 @@ private fun InfoRow(label: String, value: String) {
  * of blending into the accent-colored value text every other row uses.
  */
 @Composable
-private fun StatusInfoRow(post: Post) {
+internal fun StatusInfoRow(post: Post) {
     val (color, label) = when {
         post.flags.deleted -> PostStatusDeleted to stringResource(R.string.status_deleted)
         post.flags.pending -> PostStatusPending to stringResource(R.string.status_pending)
@@ -612,17 +502,19 @@ private fun StatusInfoRow(post: Post) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RelationshipsRow(post: Post, onSearch: (String) -> Unit) {
+internal fun RelationshipsRow(post: Post, onSearch: (String) -> Unit, showTitle: Boolean = true) {
     val rel = post.relationships
     if (rel.parentId == null && !rel.hasChildren) return
-    Column(modifier = Modifier.padding(vertical = 6.dp)) {
-        Text(
-            stringResource(R.string.info_relationships),
-            color = Color.White.copy(alpha = 0.6f),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    Column(modifier = if (showTitle) Modifier.padding(vertical = 6.dp) else Modifier) {
+        if (showTitle) {
+            Text(
+                stringResource(R.string.info_relationships),
+                color = Color.White.copy(alpha = 0.6f),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         FlowRow(
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = if (showTitle) Modifier.padding(top = 6.dp) else Modifier,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -645,7 +537,7 @@ private fun RelationshipsRow(post: Post, onSearch: (String) -> Unit) {
 }
 
 @Composable
-private fun RelationshipChip(label: String, onClick: () -> Unit) {
+internal fun RelationshipChip(label: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .clip(ChipShape)
@@ -692,7 +584,7 @@ private fun FlagReasonBox(postId: Long, postActionsRepository: PostActionsReposi
     }
 }
 
-private fun formatFileSize(bytes: Long): String {
+internal fun formatFileSize(bytes: Long): String {
     if (bytes <= 0) return "—"
     val kb = bytes / 1024.0
     if (kb < 1024) return "%.1f KB".format(kb)

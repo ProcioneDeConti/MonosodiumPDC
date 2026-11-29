@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,38 +72,39 @@ private val TAG_SECTION_ORDER = listOf(
     TagCategory.META,
 )
 
+/** Everything a tag chip's menu can do, bundled so tiles don't each take eight callbacks. */
+@Immutable
+internal class TagActions(
+    val onAddToBlacklist: (String) -> Unit,
+    val onSearch: (String) -> Unit,
+    val onAddToSearch: (String) -> Unit,
+    val onExcludeFromSearch: (String) -> Unit,
+    val onFetchRelated: suspend (String) -> List<CategorizedTag>,
+    val onFetchWiki: (suspend (String) -> String?)?,
+    val onOpenArtist: ((String) -> Unit)?,
+    /** Lowercased tags that made this post match the blacklist; their chips get a caution border. */
+    val highlightedTags: Set<String>,
+)
+
 @Composable
-internal fun TagSections(
-    tags: List<CategorizedTag>,
-    onAddToBlacklist: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onAddToSearch: (String) -> Unit,
-    onExcludeFromSearch: (String) -> Unit,
-    onFetchRelated: suspend (String) -> List<CategorizedTag>,
-    onFetchWiki: (suspend (String) -> String?)?,
-    onOpenArtist: ((String) -> Unit)?,
-    highlightedTags: Set<String>,
-) {
+internal fun TagSections(tags: List<CategorizedTag>, actions: TagActions) {
     val grouped = tags.groupBy { it.category }
     Column {
         TAG_SECTION_ORDER.forEach { category ->
             val items = grouped[category]
             if (!items.isNullOrEmpty()) {
-                TagSection(
-                    category = category,
-                    tags = items,
-                    onAddToBlacklist = onAddToBlacklist,
-                    onSearch = onSearch,
-                    onAddToSearch = onAddToSearch,
-                    onExcludeFromSearch = onExcludeFromSearch,
-                    onFetchRelated = onFetchRelated,
-                    onFetchWiki = onFetchWiki,
-                    onOpenArtist = onOpenArtist,
-                    highlightedTags = highlightedTags,
-                )
+                TagSection(category = category, tags = items, actions = actions)
             }
         }
     }
+}
+
+internal fun tagChipColors(category: TagCategory): Pair<Color, Color> = when (category) {
+    TagCategory.ARTIST -> TagArtist to Color.Black
+    TagCategory.COPYRIGHT -> TagCopyright to Color.White
+    TagCategory.CHARACTER -> TagCharacter to Color.Black
+    TagCategory.SPECIES -> TagSpecies to Color.White
+    TagCategory.CONTRIBUTOR, TagCategory.GENERAL, TagCategory.LORE, TagCategory.META -> TagGeneral to Color.White
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -110,14 +112,7 @@ internal fun TagSections(
 private fun TagSection(
     category: TagCategory,
     tags: List<CategorizedTag>,
-    onAddToBlacklist: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onAddToSearch: (String) -> Unit,
-    onExcludeFromSearch: (String) -> Unit,
-    onFetchRelated: suspend (String) -> List<CategorizedTag>,
-    onFetchWiki: (suspend (String) -> String?)?,
-    onOpenArtist: ((String) -> Unit)?,
-    highlightedTags: Set<String>,
+    actions: TagActions,
 ) {
     val headerColor = when (category) {
         TagCategory.ARTIST -> TagArtist
@@ -148,71 +143,62 @@ private fun TagSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            tags.forEach { tag ->
-                TagChip(
-                    tag = tag,
-                    onAddToBlacklist = onAddToBlacklist,
-                    onSearch = onSearch,
-                    onAddToSearch = onAddToSearch,
-                    onExcludeFromSearch = onExcludeFromSearch,
-                    onFetchRelated = onFetchRelated,
-                    onFetchWiki = onFetchWiki,
-                    onOpenArtist = onOpenArtist,
-                    isBlacklistMatch = tag.name.lowercase() in highlightedTags,
-                )
-            }
+            tags.forEach { tag -> TagChip(tag = tag, actions = actions) }
         }
     }
 }
 
 @Composable
-private fun TagChip(
-    tag: CategorizedTag,
-    onAddToBlacklist: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onAddToSearch: (String) -> Unit,
-    onExcludeFromSearch: (String) -> Unit,
-    onFetchRelated: suspend (String) -> List<CategorizedTag>,
-    onFetchWiki: (suspend (String) -> String?)?,
-    onOpenArtist: ((String) -> Unit)?,
-    isBlacklistMatch: Boolean = false,
-) {
-    var showRelated by remember { mutableStateOf(false) }
-    var showWiki by remember { mutableStateOf(false) }
-    val (background, content) = when (tag.category) {
-        TagCategory.ARTIST -> TagArtist to Color.Black
-        TagCategory.COPYRIGHT -> TagCopyright to Color.White
-        TagCategory.CHARACTER -> TagCharacter to Color.Black
-        TagCategory.SPECIES -> TagSpecies to Color.White
-        TagCategory.CONTRIBUTOR, TagCategory.GENERAL, TagCategory.LORE, TagCategory.META -> TagGeneral to Color.White
-    }
+internal fun TagChip(tag: CategorizedTag, actions: TagActions) {
+    val (background, content) = tagChipColors(tag.category)
     val shape = ChipShape
     var menuExpanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val addedToBlacklistTemplate = stringResource(R.string.tag_added_to_blacklist)
+    val isBlacklistMatch = tag.name.lowercase() in actions.highlightedTags
 
     Box {
         Box(
             modifier = Modifier
                 .background(background, shape)
                 .then(
-                    // Caution-tape border (same as PostThumbnail's "temporarily unhidden" grid
-                    // indicator) takes priority - it's telling you *why* this post bypassed the
-                    // blacklist, which matters more than the sound_warning callout below.
-                    when {
-                        isBlacklistMatch -> Modifier.border(2.dp, CautionStripeBrush, shape)
-                        // sound_warning is easy to miss among a wall of tags, so it also gets a
-                        // border on top of its normal category color.
-                        tag.name == "sound_warning" -> Modifier.border(1.5.dp, Color.White, shape)
-                        else -> Modifier
-                    },
+                    // Caution-tape border, same as PostThumbnail's "temporarily unhidden" grid
+                    // indicator: it says *why* this post bypassed the blacklist.
+                    if (isBlacklistMatch) Modifier.border(2.dp, CautionStripeBrush, shape) else Modifier,
                 )
                 .clickable { menuExpanded = true }
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
             Text(tag.name.replace('_', ' '), color = content, fontSize = 12.sp)
         }
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+        TagMenuHost(tag = tag, actions = actions, expanded = menuExpanded, onDismiss = { menuExpanded = false })
+    }
+}
+
+/**
+ * A tag's action menu plus the related-tags and wiki dialogs it opens. Place it inside the same
+ * Box as the anchor so the dropdown appears next to it.
+ */
+@Composable
+internal fun TagMenuHost(
+    tag: CategorizedTag,
+    actions: TagActions,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val onAddToBlacklist = actions.onAddToBlacklist
+    val onSearch = actions.onSearch
+    val onAddToSearch = actions.onAddToSearch
+    val onExcludeFromSearch = actions.onExcludeFromSearch
+    val onFetchRelated = actions.onFetchRelated
+    val onFetchWiki = actions.onFetchWiki
+    val onOpenArtist = actions.onOpenArtist
+    var showRelated by remember { mutableStateOf(false) }
+    var showWiki by remember { mutableStateOf(false) }
+    val menuExpanded = expanded
+    val context = LocalContext.current
+    val addedToBlacklistTemplate = stringResource(R.string.tag_added_to_blacklist)
+
+    run {
+        DropdownMenu(expanded = menuExpanded, onDismissRequest = onDismiss) {
             Text(
                 text = tag.name.replace('_', ' '),
                 style = MaterialTheme.typography.labelLarge,
@@ -224,7 +210,7 @@ private fun TagChip(
                 text = { Text(stringResource(R.string.tag_menu_search)) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 onClick = {
-                    menuExpanded = false
+                    onDismiss()
                     onSearch(tag.name)
                 },
             )
@@ -232,7 +218,7 @@ private fun TagChip(
                 text = { Text(stringResource(R.string.tag_menu_add_to_search)) },
                 leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 onClick = {
-                    menuExpanded = false
+                    onDismiss()
                     onAddToSearch(tag.name)
                 },
             )
@@ -240,7 +226,7 @@ private fun TagChip(
                 text = { Text(stringResource(R.string.tag_menu_exclude_from_search)) },
                 leadingIcon = { Icon(Icons.Filled.Remove, contentDescription = null) },
                 onClick = {
-                    menuExpanded = false
+                    onDismiss()
                     onExcludeFromSearch(tag.name)
                 },
             )
@@ -248,7 +234,7 @@ private fun TagChip(
                 text = { Text(stringResource(R.string.tag_menu_related)) },
                 leadingIcon = { Icon(Icons.Filled.AccountTree, contentDescription = null) },
                 onClick = {
-                    menuExpanded = false
+                    onDismiss()
                     showRelated = true
                 },
             )
@@ -257,7 +243,7 @@ private fun TagChip(
                     text = { Text(stringResource(R.string.tag_menu_artist_page)) },
                     leadingIcon = { Icon(Icons.Filled.Brush, contentDescription = null) },
                     onClick = {
-                        menuExpanded = false
+                        onDismiss()
                         onOpenArtist(tag.name)
                     },
                 )
@@ -267,7 +253,7 @@ private fun TagChip(
                     text = { Text(stringResource(R.string.tag_menu_wiki)) },
                     leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
                     onClick = {
-                        menuExpanded = false
+                        onDismiss()
                         showWiki = true
                     },
                 )
@@ -287,7 +273,7 @@ private fun TagChip(
                     )
                 },
                 onClick = {
-                    menuExpanded = false
+                    onDismiss()
                     onAddToBlacklist(tag.name)
                     Toast.makeText(context, String.format(addedToBlacklistTemplate, tag.name), Toast.LENGTH_SHORT).show()
                 },

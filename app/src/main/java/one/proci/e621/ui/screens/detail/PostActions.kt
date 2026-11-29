@@ -1,158 +1,187 @@
 package one.proci.e621.ui.screens.detail
 
-import one.proci.e621.ui.components.RainbowSpinner
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import one.proci.e621.R
+import one.proci.e621.data.download.DownloadJob
+import one.proci.e621.data.download.DownloadQueue
+import one.proci.e621.data.download.DownloadState
 import one.proci.e621.data.download.MediaDownloader
 import one.proci.e621.data.download.MediaSharer
-import one.proci.e621.data.model.Comment
 import one.proci.e621.data.model.Post
 import one.proci.e621.data.repository.PostActionsRepository
 import one.proci.e621.data.settings.Site
 import one.proci.e621.data.util.formatCount
+import one.proci.e621.ui.components.RainbowSpinner
 import one.proci.e621.ui.theme.FavoriteGold
 import one.proci.e621.ui.theme.ScoreHigh
 import one.proci.e621.ui.theme.ScoreLow
 import one.proci.e621.ui.theme.ScoreMid
-import one.proci.e621.ui.theme.VoteDownActive
-import one.proci.e621.ui.theme.VoteDownPale
-import one.proci.e621.ui.theme.VoteUpActive
-import one.proci.e621.ui.theme.VoteUpPale
-import one.proci.e621.ui.theme.ChipShape
-import one.proci.e621.ui.theme.PillShape
 import one.proci.e621.ui.theme.tabular
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 
-@OptIn(ExperimentalLayoutApi::class)
+enum class ShareKind { File, FileLink, PostLink }
+
+/**
+ * Vote, favorite, download and share for one post, shared by the collapsed button group, the
+ * docked header row and the Score/Favorites tiles so they all show the same busy state.
+ */
+@Stable
+internal class PostActionsController {
+    var isVoting by mutableStateOf(false)
+        internal set
+    var isFavoriting by mutableStateOf(false)
+        internal set
+    var isSharing by mutableStateOf(false)
+        internal set
+    internal var isDownloading by mutableStateOf(false)
+    internal var postId: Long = 0
+    internal var queueJobs: State<List<DownloadJob>>? = null
+
+    /**
+     * Queued downloads return immediately, so this follows the post's job in the shared queue
+     * (waiting or running) as well as the local flag, which only covers the no-queue path.
+     */
+    val isDownloadBusy: Boolean
+        get() = isDownloading || queueJobs?.value.orEmpty().any {
+            it.postId == postId && (it.state == DownloadState.QUEUED || it.state == DownloadState.ACTIVE)
+        }
+
+    internal var voteImpl: (Int) -> Unit = {}
+    internal var favoriteImpl: () -> Unit = {}
+    internal var downloadImpl: () -> Unit = {}
+    internal var shareImpl: (ShareKind) -> Unit = {}
+
+    fun vote(direction: Int) = voteImpl(direction)
+    fun toggleFavorite() = favoriteImpl()
+    fun download() = downloadImpl()
+    fun share(kind: ShareKind) = shareImpl(kind)
+}
+
 @Composable
-internal fun InfoPanel(
+internal fun rememberPostActionsController(
     post: Post,
     postActionsRepository: PostActionsRepository,
-    wikiRepository: one.proci.e621.data.repository.WikiRepository?,
-    downloadQueue: one.proci.e621.data.download.DownloadQueue?,
-    onPostUpdated: (Post) -> Unit,
-    onAddTagToBlacklist: (String) -> Unit,
-    onSearchTag: (String) -> Unit,
-    onAddTagToSearch: (String) -> Unit,
-    onExcludeTagFromSearch: (String) -> Unit,
-    onOpenArtist: ((String) -> Unit)?,
-    onOpenComments: () -> Unit,
-    site: Site,
+    downloadQueue: DownloadQueue?,
     downloadLocationUri: String?,
-    highlightedTags: Set<String>,
-) {
+    site: Site,
+    onPostUpdated: (Post) -> Unit,
+): PostActionsController {
+    val controller = remember(post.id) { PostActionsController() }
+    val latest by rememberUpdatedState(post)
+    val latestOnPostUpdated by rememberUpdatedState(onPostUpdated)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var isDownloading by remember(post.id) { mutableStateOf(false) }
-    var shareMenuExpanded by remember { mutableStateOf(false) }
-    var isSharing by remember(post.id) { mutableStateOf(false) }
-    // Queued downloads return immediately, so the spinner follows this post's job in the shared
-    // queue (waiting or running) rather than the local flag, which only covers the no-queue path.
-    val jobsFlow = remember(downloadQueue) {
-        downloadQueue?.jobs ?: kotlinx.coroutines.flow.MutableStateFlow(emptyList())
-    }
-    val queueJobs by jobsFlow.collectAsState()
-    val queueBusy = queueJobs.any {
-        it.postId == post.id &&
-            (it.state == one.proci.e621.data.download.DownloadState.QUEUED ||
-                it.state == one.proci.e621.data.download.DownloadState.ACTIVE)
-    }
+    val haptics = LocalHapticFeedback.current
+
+    val jobsFlow = remember(downloadQueue) { downloadQueue?.jobs ?: MutableStateFlow(emptyList()) }
+    controller.queueJobs = jobsFlow.collectAsState()
+    controller.postId = post.id
+
+    val voteFailedTemplate = stringResource(R.string.vote_failed)
+    val favoriteFailedTemplate = stringResource(R.string.favorite_failed)
     val downloadStartedMessage = stringResource(R.string.download_started)
     val downloadSavedMessage = stringResource(R.string.download_saved)
     val downloadFailedTemplate = stringResource(R.string.download_failed)
     val downloadPermissionDeniedMessage = stringResource(R.string.download_permission_denied)
     val shareFailedTemplate = stringResource(R.string.share_failed)
 
+    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+
     fun startDownload(url: String) {
-        Toast.makeText(context, downloadStartedMessage, Toast.LENGTH_SHORT).show()
+        val p = latest
+        toast(downloadStartedMessage)
         val queue = downloadQueue
         if (queue != null) {
             // Route through the shared queue so it's visible/retryable in Downloads.
-            queue.enqueue(url, post.downloadFileName, post.mimeType, post.id, post.preview.url)
+            queue.enqueue(url, p.downloadFileName, p.mimeType, p.id, p.preview.url)
             return
         }
-        isDownloading = true
+        controller.isDownloading = true
         scope.launch {
-            val result = MediaDownloader(context).download(url, post.downloadFileName, post.mimeType, downloadLocationUri)
-            isDownloading = false
-            val message = result.fold(
-                onSuccess = { downloadSavedMessage },
-                onFailure = { e -> String.format(downloadFailedTemplate, e.message ?: e.toString()) },
+            val result = MediaDownloader(context).download(url, p.downloadFileName, p.mimeType, downloadLocationUri)
+            controller.isDownloading = false
+            toast(
+                result.fold(
+                    onSuccess = { downloadSavedMessage },
+                    onFailure = { e -> String.format(downloadFailedTemplate, e.message ?: e.toString()) },
+                ),
             )
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -168,11 +197,7 @@ internal fun InfoPanel(
         val url = pendingDownloadUrl
         pendingDownloadUrl = null
         if (url == null) return@rememberLauncherForActivityResult
-        if (granted) {
-            startDownload(url)
-        } else {
-            Toast.makeText(context, downloadPermissionDeniedMessage, Toast.LENGTH_SHORT).show()
-        }
+        if (granted) startDownload(url) else toast(downloadPermissionDeniedMessage)
     }
 
     fun downloadNeedsRuntimePermission() =
@@ -180,300 +205,277 @@ internal fun InfoPanel(
             Build.VERSION.SDK_INT in Build.VERSION_CODES.M..Build.VERSION_CODES.P &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(max = 420.dp)
-            // A slightly raised, rounded-top surface so the panel reads as a sheet resting under
-            // the media rather than a flat continuation of the black viewer background.
-            .clip(InfoPanelShape)
-            .background(InfoPanelSurface)
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+    controller.downloadImpl = {
+        val url = latest.playableUrl
+        if (url != null) {
+            if (downloadNeedsRuntimePermission()) {
+                pendingDownloadUrl = url
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                startDownload(url)
+            }
+        }
+    }
+
+    controller.voteImpl = { direction ->
+        if (!controller.isVoting) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            controller.isVoting = true
+            scope.launch {
+                runCatching { postActionsRepository.vote(latest, direction) }
+                    .onSuccess { latestOnPostUpdated(it) }
+                    .onFailure { e -> toast(String.format(voteFailedTemplate, e.message ?: e.toString())) }
+                controller.isVoting = false
+            }
+        }
+    }
+
+    controller.favoriteImpl = {
+        if (!controller.isFavoriting) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            controller.isFavoriting = true
+            scope.launch {
+                val p = latest
+                runCatching {
+                    if (p.isFavorited) {
+                        postActionsRepository.unfavorite(p)
+                    } else {
+                        val favorited = postActionsRepository.favorite(p)
+                        // Favoriting also upvotes, unless the post is already upvoted (voting
+                        // the same direction again would just toggle the upvote back off).
+                        if (favorited.voteBy != 1) postActionsRepository.vote(favorited, 1) else favorited
+                    }
+                }.onSuccess { latestOnPostUpdated(it) }
+                    .onFailure { e -> toast(String.format(favoriteFailedTemplate, e.message ?: e.toString())) }
+                controller.isFavoriting = false
+            }
+        }
+    }
+
+    controller.shareImpl = { kind ->
+        val p = latest
+        when (kind) {
+            ShareKind.File -> p.playableUrl?.let { url ->
+                controller.isSharing = true
+                scope.launch {
+                    MediaSharer(context).shareFile(url, p.downloadFileName, p.mimeType)
+                        .also { controller.isSharing = false }
+                        .onFailure { e -> toast(String.format(shareFailedTemplate, e.message ?: e.toString())) }
+                }
+            }
+            ShareKind.FileLink -> p.playableUrl?.let { MediaSharer(context).shareText(it) }
+            ShareKind.PostLink -> MediaSharer(context).shareText("${site.webBaseUrl}/posts/${p.id}")
+        }
+    }
+
+    return controller
+}
+
+/**
+ * The viewer's connected button group: vote (up with the score, down), comments, save and share.
+ * [compact] is the 40dp variant docked in the details header.
+ */
+@Composable
+internal fun PostButtonGroup(
+    post: Post,
+    controller: PostActionsController,
+    onOpenComments: () -> Unit,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val height = if (compact) 40.dp else 52.dp
+    val iconSize = if (compact) 18.dp else 20.dp
+    val padding = PaddingValues(horizontal = if (compact) 8.dp else 12.dp)
+    val countStyle = (if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
+    var shareMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier.height(height),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Keyed so a swipe to another post resets the row instead of animating its counts.
-        androidx.compose.runtime.key(post.id) {
-            VoteFavoriteRow(
-                post = post,
-                postActionsRepository = postActionsRepository,
-                onPostUpdated = onPostUpdated,
-                onOpenComments = onOpenComments,
+        val upvoted = post.voteBy == 1
+        ToggleButton(
+            checked = upvoted,
+            onCheckedChange = { controller.vote(1) },
+            enabled = !controller.isVoting,
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            contentPadding = padding,
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.action_upvote), modifier = Modifier.size(iconSize))
+            Spacer(Modifier.width(6.dp))
+            AnimatedCount(
+                value = post.score.total,
+                color = if (upvoted) MaterialTheme.colorScheme.onPrimary else scoreColor(post.score.total),
+                style = countStyle,
+                fontWeight = FontWeight.Bold,
             )
         }
-
-        Row(
-            modifier = Modifier
-                .padding(top = 10.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ToggleButton(
+            checked = post.voteBy == -1,
+            onCheckedChange = { controller.vote(-1) },
+            enabled = !controller.isVoting,
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            contentPadding = padding,
+            modifier = Modifier.fillMaxHeight(),
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                TextAction(
-                    icon = Icons.Filled.Download,
-                    label = stringResource(R.string.download),
-                    busy = isDownloading || queueBusy,
+            Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.action_downvote), modifier = Modifier.size(iconSize))
+        }
+        ToggleButton(
+            checked = false,
+            onCheckedChange = { onOpenComments() },
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            contentPadding = padding,
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = stringResource(R.string.action_comments), modifier = Modifier.size(iconSize))
+            // The docked row beside the header thumbnail has no room for it; the Comments tile
+            // right below shows the count anyway.
+            if (!compact) {
+                Spacer(Modifier.width(6.dp))
+                Text(formatCount(post.commentCount), style = countStyle.tabular(), fontWeight = FontWeight.Bold, softWrap = false)
+            }
+        }
+        ToggleButton(
+            checked = false,
+            onCheckedChange = { controller.download() },
+            enabled = !controller.isDownloadBusy,
+            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+            contentPadding = padding,
+            modifier = Modifier.fillMaxHeight(),
+        ) {
+            if (controller.isDownloadBusy) {
+                RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download), modifier = Modifier.size(iconSize))
+            }
+        }
+        Box {
+            ToggleButton(
+                checked = false,
+                onCheckedChange = { shareMenuExpanded = true },
+                enabled = !controller.isSharing,
+                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                contentPadding = padding,
+                modifier = Modifier.height(height),
+            ) {
+                if (controller.isSharing) {
+                    RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share), modifier = Modifier.size(iconSize))
+                }
+            }
+            DropdownMenu(expanded = shareMenuExpanded, onDismissRequest = { shareMenuExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_image)) },
                     onClick = {
-                        val url = post.playableUrl ?: return@TextAction
-                        if (downloadNeedsRuntimePermission()) {
-                            pendingDownloadUrl = url
-                            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        } else {
-                            startDownload(url)
-                        }
+                        shareMenuExpanded = false
+                        controller.share(ShareKind.File)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_image_link)) },
+                    onClick = {
+                        shareMenuExpanded = false
+                        controller.share(ShareKind.FileLink)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.share_post_link)) },
+                    onClick = {
+                        shareMenuExpanded = false
+                        controller.share(ShareKind.PostLink)
                     },
                 )
             }
-            Box(modifier = Modifier.weight(1f)) {
-                TextAction(
-                    icon = Icons.Filled.Share,
-                    label = stringResource(R.string.action_share),
-                    busy = isSharing,
-                    onClick = { shareMenuExpanded = true },
-                )
-                DropdownMenu(expanded = shareMenuExpanded, onDismissRequest = { shareMenuExpanded = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.share_image)) },
-                        onClick = {
-                            shareMenuExpanded = false
-                            val url = post.playableUrl
-                            if (url != null) {
-                                isSharing = true
-                                scope.launch {
-                                    MediaSharer(context).shareFile(url, post.downloadFileName, post.mimeType)
-                                        .also { isSharing = false }
-                                        .onFailure { e ->
-                                            Toast.makeText(
-                                                context,
-                                                String.format(shareFailedTemplate, e.message ?: e.toString()),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                }
-                            }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.share_image_link)) },
-                        onClick = {
-                            shareMenuExpanded = false
-                            post.playableUrl?.let { MediaSharer(context).shareText(it) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.share_post_link)) },
-                        onClick = {
-                            shareMenuExpanded = false
-                            MediaSharer(context).shareText("${site.webBaseUrl}/posts/${post.id}")
-                        },
-                    )
-                }
-            }
         }
-
-        if (post.categorizedTags.isNotEmpty()) {
-            TagSections(
-                tags = post.categorizedTags,
-                onAddToBlacklist = onAddTagToBlacklist,
-                onSearch = onSearchTag,
-                onAddToSearch = onAddTagToSearch,
-                onExcludeFromSearch = onExcludeTagFromSearch,
-                onFetchRelated = postActionsRepository::fetchRelatedTags,
-                onFetchWiki = wikiRepository?.let { repo -> { title -> repo.fetchPage(title)?.body } },
-                onOpenArtist = onOpenArtist,
-                highlightedTags = highlightedTags,
-            )
-        }
-    }
-}
-
-@Composable
-private fun VoteFavoriteRow(
-    post: Post,
-    postActionsRepository: PostActionsRepository,
-    onPostUpdated: (Post) -> Unit,
-    onOpenComments: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var isVoting by remember(post.id) { mutableStateOf(false) }
-    var isFavoriting by remember(post.id) { mutableStateOf(false) }
-    val voteFailedTemplate = stringResource(R.string.vote_failed)
-    val favoriteFailedTemplate = stringResource(R.string.favorite_failed)
-    val haptics = LocalHapticFeedback.current
-    // Pops the star when it flips to favorited (not on page change, hence keyed on post.id).
-    val starScale = remember(post.id) { Animatable(1f) }
-    var lastFavorited by remember(post.id) { mutableStateOf(post.isFavorited) }
-    LaunchedEffect(post.isFavorited) {
-        if (post.isFavorited && !lastFavorited) {
-            starScale.snapTo(0.6f)
-            starScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-        }
-        lastFavorited = post.isFavorited
-    }
-
-    fun castVote(direction: Int) {
-        if (isVoting) return
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        isVoting = true
-        scope.launch {
-            runCatching { postActionsRepository.vote(post, direction) }
-                .onSuccess(onPostUpdated)
-                .onFailure { e ->
-                    Toast.makeText(context, String.format(voteFailedTemplate, e.message ?: e.toString()), Toast.LENGTH_SHORT).show()
-                }
-            isVoting = false
-        }
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-    ) {
-        // Two grouped pill containers (Material "assist chip" styling already used for tag
-        // chips elsewhere) so voting and favoriting read as distinct clusters rather than one
-        // undifferentiated row of icons.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .height(PillHeight)
-                .background(PanelPillColor, ChipShape),
-        ) {
-            VoteTooltipIconButton(
-                tooltipText = "${post.score.up} upvotes",
-                onClick = { castVote(1) },
-                enabled = !isVoting,
-            ) {
-                Icon(
-                    Icons.Filled.ArrowDropUp,
-                    contentDescription = "Upvote",
-                    tint = if (post.voteBy == 1) VoteUpActive else VoteUpPale,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-            AnimatedCount(
-                value = post.score.total,
-                color = scoreColor(post.score.total),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            VoteTooltipIconButton(
-                tooltipText = "${post.score.down} downvotes",
-                onClick = { castVote(-1) },
-                enabled = !isVoting,
-            ) {
-                Icon(
-                    Icons.Filled.ArrowDropDown,
-                    contentDescription = "Downvote",
-                    tint = if (post.voteBy == -1) VoteDownActive else VoteDownPale,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-        }
-
-        CommentCountPill(post.commentCount, onClick = onOpenComments)
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .height(PillHeight)
-                .background(PanelPillColor, ChipShape)
-                .padding(end = 8.dp),
-        ) {
-            IconButton(
-                enabled = !isFavoriting,
-                modifier = Modifier.size(48.dp),
-                onClick = {
-                    if (isFavoriting) return@IconButton
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    isFavoriting = true
-                    scope.launch {
-                        runCatching {
-                            if (post.isFavorited) {
-                                postActionsRepository.unfavorite(post)
-                            } else {
-                                val favorited = postActionsRepository.favorite(post)
-                                // Favoriting also upvotes, unless the post is already upvoted (voting
-                                // the same direction again would just toggle the upvote back off).
-                                if (favorited.voteBy != 1) postActionsRepository.vote(favorited, 1) else favorited
-                            }
-                        }.onSuccess(onPostUpdated)
-                            .onFailure { e ->
-                                Toast.makeText(
-                                    context,
-                                    String.format(favoriteFailedTemplate, e.message ?: e.toString()),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        isFavoriting = false
-                    }
-                },
-            ) {
-                Icon(
-                    if (post.isFavorited) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "Favorite",
-                    tint = FavoriteGold,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .graphicsLayer {
-                            scaleX = starScale.value
-                            scaleY = starScale.value
-                        },
-                )
-            }
-            AnimatedCount(
-                value = post.favCount,
-                color = Color.White,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
-
-/** Shared height so the rating, vote, comment-count, and favorite pills all line up. */
-private val PillHeight = 52.dp
-
-/** Pill fill for the panel; the viewer is always dark, so this doesn't follow the light theme. */
-internal val PanelPillColor = Color.White.copy(alpha = 0.08f)
-
-@Composable
-private fun CommentCountPill(count: Int, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .height(PillHeight)
-            .clip(ChipShape)
-            .background(PanelPillColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.Comment,
-            contentDescription = stringResource(R.string.action_comments),
-            tint = Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = formatCount(count),
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium.tabular(),
-            fontWeight = FontWeight.Bold,
-            softWrap = false,
-        )
     }
 }
 
 /**
+ * The favorite toggle: a Material cookie shape that fills gold once favorited. [showCount] puts
+ * the favorite count under the star (the full-size button; the docked one has no room).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun CookieFavoriteButton(
+    post: Post,
+    controller: PostActionsController,
+    size: Dp,
+    showCount: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val favorited = post.isFavorited
+    val container by animateColorAsState(
+        if (favorited) FavoriteGold else MaterialTheme.colorScheme.surfaceContainerHighest,
+        label = "favContainer",
+    )
+    val content = if (favorited) Color.Black else FavoriteGold
+    // Pops the star when it flips to favorited (not on page change, hence keyed on post.id).
+    val starScale = remember(post.id) { Animatable(1f) }
+    var lastFavorited by remember(post.id) { mutableStateOf(favorited) }
+    LaunchedEffect(favorited) {
+        if (favorited && !lastFavorited) {
+            starScale.snapTo(0.6f)
+            starScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+        lastFavorited = favorited
+    }
+    val label = stringResource(R.string.action_favorite)
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(MaterialShapes.Cookie9Sided.toShape())
+            .background(container)
+            .toggleable(
+                value = favorited,
+                enabled = !controller.isFavoriting,
+                role = Role.Checkbox,
+                onValueChange = { controller.toggleFavorite() },
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                if (favorited) Icons.Filled.Star else Icons.Filled.StarBorder,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier
+                    .size(size * 0.42f)
+                    .graphicsLayer {
+                        scaleX = starScale.value
+                        scaleY = starScale.value
+                    },
+            )
+            if (showCount) {
+                Text(
+                    formatCount(post.favCount),
+                    color = content,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+/** Pill fill for the viewer's dark surfaces; doesn't follow the light theme. */
+internal val PanelPillColor = Color.White.copy(alpha = 0.08f)
+
+/**
  * A count that rolls up or down when it changes (a vote or favorite landing) - but not when the
- * pager moves to another post, which would otherwise make every swipe animate.
+ * pager moves to another post, since each page has its own instance.
  */
 @Composable
-private fun AnimatedCount(
+internal fun AnimatedCount(
     value: Int,
     color: Color,
-    style: androidx.compose.ui.text.TextStyle,
+    style: TextStyle,
     fontWeight: FontWeight? = null,
 ) {
     AnimatedContent(
@@ -495,31 +497,12 @@ private fun AnimatedCount(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VoteTooltipIconButton(
-    tooltipText: String,
-    onClick: () -> Unit,
-    enabled: Boolean,
-    icon: @Composable () -> Unit,
-) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(tooltipText) } },
-        state = rememberTooltipState(),
-    ) {
-        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
-            icon()
-        }
-    }
-}
-
 /**
  * [netScore] is up+down (e621 reports down as a non-positive number, so this is already the net
  * vote differential). Within +/-5 votes counts as "roughly even" and stays yellow; beyond that it
  * grades toward green (net upvoted) or red (net downvoted), fully saturating at +/-25.
  */
-private fun scoreColor(netScore: Int): Color {
+internal fun scoreColor(netScore: Int): Color {
     val flex = 5f
     val cap = 25f
     val n = netScore.toFloat()
@@ -529,37 +512,5 @@ private fun scoreColor(netScore: Int): Color {
         n > flex -> lerp(ScoreMid, ScoreHigh, (n - flex) / (cap - flex))
         n < -flex -> lerp(ScoreMid, ScoreLow, (-n - flex) / (cap - flex))
         else -> ScoreMid
-    }
-}
-
-/** Raised surface + shape for the viewer's bottom info panel. */
-private val InfoPanelSurface = Color(0xFF1C1C1C)
-private val InfoPanelShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-
-/** Full-width tonal pill button for the panel's primary actions (download, share). */
-@Composable
-private fun TextAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    busy: Boolean = false,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(PillShape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .clickable(enabled = !busy, onClick = onClick)
-            .padding(horizontal = 16.dp),
-    ) {
-        if (busy) {
-            RainbowSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-        } else {
-            Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        }
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
     }
 }

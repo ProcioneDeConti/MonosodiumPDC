@@ -11,6 +11,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import one.proci.e621.data.settings.DarkSurfaceStyle
 
@@ -77,6 +78,17 @@ fun E621Theme(
         content = content,
     )
 }
+
+/**
+ * The post viewer is always dark. In dark mode it keeps the app's scheme; in light mode it gets
+ * the dark scheme carrying the same accent, so Material components inside it read correctly.
+ */
+fun viewerColorScheme(current: ColorScheme): ColorScheme =
+    if (current.background.luminance() < 0.5f) {
+        current
+    } else {
+        DarkColors.withAccent(current.primary, isDark = true).withTonalSurfaces(true, DarkSurfaceStyle.CHARCOAL)
+    }
 
 /**
  * One surface ladder: the base (background/surface) and each surfaceContainer step above it,

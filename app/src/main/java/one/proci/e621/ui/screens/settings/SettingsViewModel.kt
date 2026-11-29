@@ -121,6 +121,10 @@ class SettingsViewModel(
         viewModelScope.launch { userPreferences.setVideoAutoplayEnabled(enabled) }
     }
 
+    fun setOpenPostsExpanded(enabled: Boolean) {
+        viewModelScope.launch { userPreferences.setOpenPostsExpanded(enabled) }
+    }
+
     fun setDownloadLocationUri(uri: String?) {
         viewModelScope.launch { userPreferences.setDownloadLocationUri(uri) }
     }

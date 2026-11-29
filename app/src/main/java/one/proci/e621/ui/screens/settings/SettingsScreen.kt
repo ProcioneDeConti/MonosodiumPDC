@@ -171,6 +171,7 @@ fun SettingsScreen(
     onSetVideoLoopEnabled: (Boolean) -> Unit,
     onSetVideoPlaybackSpeed: (Float) -> Unit,
     onSetVideoAutoplayEnabled: (Boolean) -> Unit,
+    onSetOpenPostsExpanded: (Boolean) -> Unit,
     onSetDownloadLocationUri: (String?) -> Unit,
     onSetCloudBackupEnabled: (Boolean) -> Unit,
     onPermanentlyDisableE6ai: () -> Unit,
@@ -459,6 +460,21 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_downloads_reset))
                         }
                     }
+                }
+            }
+
+            SettingsSection(stringResource(R.string.settings_viewer)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.settings_viewer_open_expanded),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                    )
+                    Switch(checked = settings.openPostsExpanded, onCheckedChange = onSetOpenPostsExpanded)
                 }
             }
 

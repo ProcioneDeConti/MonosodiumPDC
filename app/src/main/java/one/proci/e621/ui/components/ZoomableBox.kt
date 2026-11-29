@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -56,11 +58,26 @@ import kotlinx.coroutines.launch
  * zoomed in - which would break panning a zoomed image vertically. Folding dismiss-drag into the
  * existing "single finger, unzoomed" branch keeps that case exclusive to one or the other.
  */
+/**
+ * Hands one-finger vertical drags on unzoomed media to the post viewer's detent (the details
+ * drag-up). Upward drags always go here. Downward ones only do when [allowDown] is set (the
+ * details are open), otherwise they stay swipe-down-to-dismiss.
+ */
+class DetentDrag(
+    val allowDown: Boolean,
+    val onDelta: (Float) -> Unit,
+    /** Called once per drag with the release velocity in px/s (negative = upward). */
+    val onEnd: (velocity: Float) -> Unit,
+)
+
 @Composable
 fun ZoomableBox(
     modifier: Modifier = Modifier,
     onTap: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null,
+    detentDrag: DetentDrag? = null,
+    /** Off while the media is shrunk into the details header: no pinch, pan or double-tap zoom. */
+    zoomEnabled: Boolean = true,
     /**
      * Drawn inside the same zoom/pan transform as [content] (so it tracks the image), on top of
      * it. Used for the post-notes overlay - see [one.proci.e621.ui.components.PostNotesOverlay].
@@ -73,6 +90,14 @@ fun ZoomableBox(
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentDetentDrag by rememberUpdatedState(detentDrag)
+    val currentZoomEnabled by rememberUpdatedState(zoomEnabled)
+    LaunchedEffect(zoomEnabled) {
+        if (!zoomEnabled) {
+            scale = 1f
+            offset = Offset.Zero
+        }
+    }
     val dismissOffsetY = remember { Animatable(0f) }
     val viewConfiguration = LocalViewConfiguration.current
     val density = LocalDensity.current
@@ -97,13 +122,24 @@ fun ZoomableBox(
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var dismissDragging = false
+                    // Non-null while this gesture is driving the details detent.
+                    var detent: DetentDrag? = null
+                    val velocityTracker = VelocityTracker()
                     var directionResolved = false
                     var pendingDrag = Offset.Zero
                     val touchSlop = viewConfiguration.touchSlop
                     do {
                         val event = awaitPointerEvent()
                         val isMultitouch = event.changes.size > 1
-                        if (isMultitouch || scale > 1f) {
+                        if (isMultitouch && detent != null) {
+                            // Same rule as dismiss below: a second finger ends the detent drag,
+                            // which settles wherever it was left.
+                            detent.onEnd(0f)
+                            detent = null
+                        }
+                        if (!currentZoomEnabled && (isMultitouch || scale > 1f)) {
+                            // Shrunk into the header: no zooming, and nothing else to do.
+                        } else if (isMultitouch || scale > 1f) {
                             if (dismissDragging) {
                                 // A second finger joined mid-drag - abandon the dismiss attempt
                                 // and let pinch/pan take over for the rest of this gesture.
@@ -118,16 +154,29 @@ fun ZoomableBox(
                             event.changes.forEach { change ->
                                 if (change.positionChanged()) change.consume()
                             }
-                        } else if (currentOnDismiss != null && event.changes.isNotEmpty()) {
+                        } else if ((currentOnDismiss != null || currentDetentDrag != null) && event.changes.isNotEmpty()) {
                             val change = event.changes[0]
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
                             if (change.pressed) {
                                 val drag = change.positionChange()
                                 if (!directionResolved) {
                                     pendingDrag += drag
                                     if (pendingDrag.getDistance() > touchSlop) {
                                         directionResolved = true
-                                        dismissDragging = pendingDrag.y > 0f && abs(pendingDrag.y) > abs(pendingDrag.x)
+                                        val vertical = abs(pendingDrag.y) > abs(pendingDrag.x)
+                                        val down = pendingDrag.y > 0f
+                                        val target = currentDetentDrag
+                                        if (vertical && target != null && (!down || target.allowDown)) {
+                                            detent = target
+                                            change.consume()
+                                            target.onDelta(pendingDrag.y)
+                                        } else {
+                                            dismissDragging = vertical && down && currentOnDismiss != null
+                                        }
                                     }
+                                } else if (detent != null) {
+                                    change.consume()
+                                    detent.onDelta(drag.y)
                                 } else if (dismissDragging) {
                                     change.consume()
                                     val newValue = (dismissOffsetY.value + drag.y).coerceAtLeast(0f)
@@ -137,6 +186,7 @@ fun ZoomableBox(
                         }
                     } while (event.changes.any { it.pressed })
 
+                    detent?.onEnd(velocityTracker.calculateVelocity().y)
                     if (dismissDragging) {
                         if (dismissOffsetY.value > dismissThresholdPx) {
                             currentOnDismiss?.invoke()
@@ -150,7 +200,9 @@ fun ZoomableBox(
                 detectTapGestures(
                     onTap = { currentOnTap?.invoke() },
                     onDoubleTap = {
-                        if (scale > 1f) {
+                        if (!currentZoomEnabled) {
+                            currentOnTap?.invoke()
+                        } else if (scale > 1f) {
                             scale = 1f
                             offset = Offset.Zero
                         } else {

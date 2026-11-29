@@ -64,6 +64,7 @@ import one.proci.e621.E621Application
 import one.proci.e621.R
 import one.proci.e621.data.download.MediaDownloader
 import one.proci.e621.data.model.Post
+import one.proci.e621.data.model.NON_ARTIST_TAGS
 import one.proci.e621.data.recovery.Grade
 import one.proci.e621.data.recovery.Note
 import one.proci.e621.data.recovery.RecoveredImage
@@ -91,6 +92,9 @@ fun DeletedPostRecovery(
     onTap: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    detentDrag: DetentDrag? = null,
+    zoomEnabled: Boolean = true,
+    suspended: Boolean = false,
 ) {
     val site by RecoveredStore.currentSite.collectAsState()
     val scope = rememberCoroutineScope()
@@ -151,11 +155,12 @@ fun DeletedPostRecovery(
                     defaultLoopEnabled = videoLoopEnabled,
                     defaultPlaybackSpeed = videoPlaybackSpeed,
                     autoplayEnabled = videoAutoplayEnabled,
+                    suspended = suspended,
                     onTap = onTap,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                ZoomableBox(modifier = Modifier.fillMaxSize(), onTap = onTap, onDismiss = onDismiss) {
+                ZoomableBox(modifier = Modifier.fillMaxSize(), onTap = onTap, onDismiss = onDismiss, detentDrag = detentDrag, zoomEnabled = zoomEnabled) {
                     val platformContext = LocalPlatformContext.current
                     val request = remember(file) { ImageRequest.Builder(platformContext).data(file).memoryCacheKey("recovered:${file.path}").build() }
                     AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
@@ -372,9 +377,6 @@ private fun ProgressPanel(status: Progress?, log: List<Progress>, modifier: Modi
         }
     }
 }
-
-/** Artist tags that aren't really artists, left out of the ghost card's credit line. */
-private val NON_ARTIST_TAGS = setOf("conditional_dnp", "sound_warning", "unknown_artist", "anonymous_artist", "epilepsy_warning", "avoid_posting")
 
 /**
  * Placeholder for a deleted post's missing file: a dashed frame at the original's aspect ratio

@@ -317,7 +317,13 @@ fun E621NavGraph(
         },
     ) { shellPadding ->
     SharedTransitionLayout {
-    CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+    CompositionLocalProvider(
+        LocalSharedTransitionScope provides this,
+        one.proci.e621.ui.screens.detail.LocalPostViewConfig provides one.proci.e621.ui.screens.detail.PostViewConfig(
+            openExpanded = userSettings.openPostsExpanded,
+            poolRepository = app.poolRepository,
+        ),
+    ) {
     @Composable
     fun SettingsRoute(page: SettingsPage?) {
             val settings by settingsViewModel.settings.collectAsStateWithLifecycle()
@@ -347,6 +353,7 @@ fun E621NavGraph(
                 onSetVideoLoopEnabled = settingsViewModel::setVideoLoopEnabled,
                 onSetVideoPlaybackSpeed = settingsViewModel::setVideoPlaybackSpeed,
                 onSetVideoAutoplayEnabled = settingsViewModel::setVideoAutoplayEnabled,
+                onSetOpenPostsExpanded = settingsViewModel::setOpenPostsExpanded,
                 onSetDownloadLocationUri = settingsViewModel::setDownloadLocationUri,
                 onSetCloudBackupEnabled = settingsViewModel::setCloudBackupEnabled,
                 onPermanentlyDisableE6ai = settingsViewModel::permanentlyDisableE6ai,

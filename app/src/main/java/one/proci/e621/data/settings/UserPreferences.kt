@@ -65,6 +65,7 @@ class UserPreferences(context: Context, scope: CoroutineScope) {
         val VIDEO_LOOP_ENABLED = booleanPreferencesKey("video_loop_enabled")
         val VIDEO_PLAYBACK_SPEED = floatPreferencesKey("video_playback_speed")
         val VIDEO_AUTOPLAY_ENABLED = booleanPreferencesKey("video_autoplay_enabled")
+        val OPEN_POSTS_EXPANDED = booleanPreferencesKey("open_posts_expanded")
         val DOWNLOAD_LOCATION_URI = stringPreferencesKey("download_location_uri")
         val LAST_SEEN_VERSION_CODE = intPreferencesKey("last_seen_version_code")
         val CLOUD_BACKUP_ENABLED = booleanPreferencesKey("cloud_backup_enabled")
@@ -99,6 +100,7 @@ class UserPreferences(context: Context, scope: CoroutineScope) {
             videoPlaybackSpeed = prefs[Keys.VIDEO_PLAYBACK_SPEED]?.let { VideoPlaybackSpeeds.clamp(it) }
                 ?: VideoPlaybackSpeeds.DEFAULT_SPEED,
             videoAutoplayEnabled = prefs[Keys.VIDEO_AUTOPLAY_ENABLED] ?: true,
+            openPostsExpanded = prefs[Keys.OPEN_POSTS_EXPANDED] ?: false,
             downloadLocationUri = prefs[Keys.DOWNLOAD_LOCATION_URI],
             lastSeenVersionCode = prefs[Keys.LAST_SEEN_VERSION_CODE],
             cloudBackupEnabled = prefs[Keys.CLOUD_BACKUP_ENABLED] ?: true,
@@ -209,6 +211,10 @@ class UserPreferences(context: Context, scope: CoroutineScope) {
         dataStore.edit { prefs -> prefs[Keys.VIDEO_AUTOPLAY_ENABLED] = enabled }
     }
 
+    suspend fun setOpenPostsExpanded(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.OPEN_POSTS_EXPANDED] = enabled }
+    }
+
     /** Pass null to reset to the default MediaStore Pictures/e621 or Movies/e621 location. */
     suspend fun setDownloadLocationUri(uri: String?) {
         dataStore.edit { prefs ->
@@ -259,6 +265,7 @@ class UserPreferences(context: Context, scope: CoroutineScope) {
             prefs[Keys.VIDEO_LOOP_ENABLED] = backup.videoLoopEnabled
             prefs[Keys.VIDEO_PLAYBACK_SPEED] = VideoPlaybackSpeeds.clamp(backup.videoPlaybackSpeed)
             prefs[Keys.VIDEO_AUTOPLAY_ENABLED] = backup.videoAutoplayEnabled
+            prefs[Keys.OPEN_POSTS_EXPANDED] = backup.openPostsExpanded
             if (backup.downloadLocationUri == null) {
                 prefs.remove(Keys.DOWNLOAD_LOCATION_URI)
             } else {

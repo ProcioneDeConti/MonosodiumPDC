@@ -27,6 +27,8 @@ data class SettingsBackup(
     val videoLoopEnabled: Boolean,
     val videoPlaybackSpeed: Float,
     val videoAutoplayEnabled: Boolean,
+    /** Absent in backups from before 2.43.0, which restores as off. */
+    val openPostsExpanded: Boolean = false,
     val downloadLocationUri: String? = null,
 )
 
@@ -48,5 +50,6 @@ fun UserSettings.toBackup() = SettingsBackup(
     videoLoopEnabled = videoLoopEnabled,
     videoPlaybackSpeed = videoPlaybackSpeed,
     videoAutoplayEnabled = videoAutoplayEnabled,
+    openPostsExpanded = openPostsExpanded,
     downloadLocationUri = downloadLocationUri,
 )

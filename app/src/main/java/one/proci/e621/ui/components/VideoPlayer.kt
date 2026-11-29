@@ -53,6 +53,12 @@ fun VideoPlayer(
     autoplayEnabled: Boolean,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Paused because the post viewer's details are open, not because the page went away. Unlike a
+     * plain [isActive] flip, this also forgets a manual start, so with autoplay off the video
+     * waits for another tap rather than resuming the moment the details close.
+     */
+    suspended: Boolean = false,
 ) {
     val context = LocalContext.current
     val viewConfiguration = LocalViewConfiguration.current
@@ -97,8 +103,12 @@ fun VideoPlayer(
     }
 
     val showPlayAffordance = !autoplayEnabled && !hasStartedManually
-    LaunchedEffect(isActive, showPlayAffordance, exoPlayer) {
-        if (isActive && !showPlayAffordance) exoPlayer.play() else exoPlayer.pause()
+    LaunchedEffect(suspended) {
+        if (suspended) hasStartedManually = false
+    }
+    val playing = isActive && !suspended
+    LaunchedEffect(playing, showPlayAffordance, exoPlayer) {
+        if (playing && !showPlayAffordance) exoPlayer.play() else exoPlayer.pause()
     }
 
     DisposableEffect(exoPlayer) {

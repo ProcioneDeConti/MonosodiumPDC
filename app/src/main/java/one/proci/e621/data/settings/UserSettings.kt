@@ -42,6 +42,8 @@ data class UserSettings(
     val videoPlaybackSpeed: Float = VideoPlaybackSpeeds.DEFAULT_SPEED,
     /** Whether videos start playing automatically once scrolled into view, vs. requiring a tap. */
     val videoAutoplayEnabled: Boolean = true,
+    /** Whether the post viewer opens with its details (bento) already dragged up. */
+    val openPostsExpanded: Boolean = false,
     /**
      * SAF tree URI (as a string, via [android.net.Uri.toString]) of the user-chosen folder for
      * downloaded post media; null means "use the default Pictures/e621 or Movies/e621 MediaStore

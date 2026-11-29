@@ -31,6 +31,11 @@ fun MediaViewer(
     postActionsRepository: PostActionsRepository,
     siteName: String = "",
     modifier: Modifier = Modifier,
+    /** See [ZoomableBox]. Videos never take it: their controls own the drag. */
+    detentDrag: DetentDrag? = null,
+    zoomEnabled: Boolean = true,
+    /** See [VideoPlayer]'s `suspended`. */
+    suspended: Boolean = false,
 ) {
     val url = post.playableUrl ?: post.preview.url
 
@@ -49,6 +54,9 @@ fun MediaViewer(
             onTap = onTap,
             onDismiss = onDismiss,
             modifier = modifier,
+            detentDrag = detentDrag,
+            zoomEnabled = zoomEnabled,
+            suspended = suspended,
         )
         url == null -> Unit
         post.isVideo -> VideoPlayer(
@@ -59,8 +67,15 @@ fun MediaViewer(
             autoplayEnabled = videoAutoplayEnabled,
             onTap = onTap,
             modifier = modifier,
+            suspended = suspended,
         )
-        post.extension == "apng" -> ZoomableBox(modifier = modifier, onTap = onTap, onDismiss = onDismiss) {
+        post.extension == "apng" -> ZoomableBox(
+            modifier = modifier,
+            onTap = onTap,
+            onDismiss = onDismiss,
+            detentDrag = detentDrag,
+            zoomEnabled = zoomEnabled,
+        ) {
             ApngImage(url = url, modifier = Modifier.fillMaxSize())
         }
         else -> {
@@ -80,6 +95,8 @@ fun MediaViewer(
                     modifier = Modifier.fillMaxSize(),
                     onTap = { if (selectedNoteId != null) selectedNoteId = null else onTap() },
                     onDismiss = onDismiss,
+                    detentDrag = detentDrag,
+                    zoomEnabled = zoomEnabled,
                     imageOverlay = if (notes.isNotEmpty()) {
                         { PostNotesOverlay(post, notes, selectedNoteId) { selectedNoteId = it } }
                     } else {

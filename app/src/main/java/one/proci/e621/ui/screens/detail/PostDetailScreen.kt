@@ -1,61 +1,28 @@
 package one.proci.e621.ui.screens.detail
 
-import one.proci.e621.ui.navigation.postSharedBounds
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.MotionScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import one.proci.e621.R
 import one.proci.e621.data.model.Post
 import one.proci.e621.data.repository.AvatarRepository
 import one.proci.e621.data.repository.PostActionsRepository
 import one.proci.e621.data.settings.Site
-import one.proci.e621.ui.components.MediaViewer
-import one.proci.e621.ui.theme.RatingExplicit
-import one.proci.e621.ui.theme.RatingQuestionable
-import one.proci.e621.ui.theme.RatingSafe
 import one.proci.e621.ui.theme.ViewerBackground
-import one.proci.e621.ui.theme.ChipShape
-import one.proci.e621.ui.theme.PillShape
-import one.proci.e621.ui.theme.tabular
+import one.proci.e621.ui.theme.viewerColorScheme
 
 @Composable
 fun PostDetailScreen(
@@ -94,26 +61,33 @@ fun PostDetailScreen(
 ) {
     if (posts.isEmpty()) return
 
+    val config = LocalPostViewConfig.current
     val pagerState = rememberPagerState(
         initialPage = initialIndex.coerceIn(0, posts.lastIndex),
         pageCount = { posts.size },
     )
-    var infoVisible by remember { mutableStateOf(true) }
-    var infoSheetVisible by remember { mutableStateOf(false) }
+    // One detent for the whole pager, so swiping between posts keeps the details open.
+    val viewState = rememberPostViewState(
+        if (config.openExpanded) PostViewDetent.Expanded else PostViewDetent.Collapsed,
+    )
+    var chromeVisible by remember { mutableStateOf(true) }
     var commentsSheetVisible by remember { mutableStateOf(false) }
     // Flipped the instant back is triggered (tap or system gesture), rather than waiting for this
     // screen to actually leave composition - the exit transition keeps it composed and visible for
     // a moment, and a playing video would otherwise keep running throughout that transition.
     var screenActive by remember { mutableStateOf(true) }
 
+    val latestOnBack by rememberUpdatedState(onBack)
     fun handleBack() {
         screenActive = false
-        onBack()
+        latestOnBack()
     }
 
-    // No BackHandler: system back is left to the NavHost so the predictive back gesture can scrub
-    // the shrink-into-thumbnail transition. The nav transition's target flips to PostExit as soon
-    // as that gesture starts, which pauses a playing video just like tapping back does.
+    // Back is only intercepted while the details are open (it closes them). Collapsed, system back
+    // is left to the NavHost so the predictive gesture can scrub the shrink-into-thumbnail
+    // transition; the nav transition's target flips to PostExit as soon as that gesture starts,
+    // which pauses a playing video just like tapping back does.
+    PostDetentBackHandler(viewState)
     val navScope = one.proci.e621.ui.navigation.LocalNavAnimatedScope.current
     val leaving = navScope?.transition?.targetState == androidx.compose.animation.EnterExitState.PostExit
     val active = screenActive && !leaving
@@ -126,171 +100,87 @@ fun PostDetailScreen(
     }
 
     val currentPost = posts.getOrNull(pagerState.currentPage)
-    androidx.compose.runtime.SideEffect {
+    SideEffect {
         one.proci.e621.ui.navigation.DetailTransition.showingVideo = currentPost?.isVideo == true
     }
 
-    // A weighted Column (rather than layering everything in one full-bleed Box) so the info
-    // panel occupies its own space below the pager instead of covering the bottom of the
-    // image; hiding it on tap lets the pager expand to fill the screen for a true fullscreen view.
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ViewerBackground),
+    // Callers pass fresh lambdas every recomposition; reading them through these keeps [deps]
+    // stable (so pages don't recompose for it) while still calling the latest one.
+    val onPostUpdatedLatest = rememberUpdatedState(onPostUpdated)
+    val onSearchTagLatest = rememberUpdatedState(onSearchTag)
+    val onAddTagToSearchLatest = rememberUpdatedState(onAddTagToSearch)
+    val onExcludeTagFromSearchLatest = rememberUpdatedState(onExcludeTagFromSearch)
+    val onAddTagToBlacklistLatest = rememberUpdatedState(onAddTagToBlacklist)
+    val onOpenArtistLatest = rememberUpdatedState(onOpenArtist)
+    val onOpenPoolLatest = rememberUpdatedState(onOpenPool)
+    val onOpenProfileLatest = rememberUpdatedState(onOpenProfile)
+    val deps = remember(
+        site, postActionsRepository, postSetRepository, localCollectionStore, wikiRepository,
+        avatarRepository, config.poolRepository, downloadQueue, downloadLocationUri, onOpenArtist == null,
     ) {
-        Box(modifier = Modifier.weight(1f)) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                val post = posts.getOrNull(page) ?: return@HorizontalPager
-                MediaViewer(
-                    post = post,
-                    isActive = active && pagerState.currentPage == page,
-                    videoLoopEnabled = videoLoopEnabled,
-                    videoPlaybackSpeed = videoPlaybackSpeed,
-                    videoAutoplayEnabled = videoAutoplayEnabled,
-                    onTap = { infoVisible = !infoVisible },
-                    onDismiss = ::handleBack,
-                    postActionsRepository = postActionsRepository,
-                    siteName = site.name,
-                    // Only the visible page morphs to/from its grid thumbnail.
-                    modifier = Modifier.fillMaxSize().postSharedBounds(
-                        post.id,
-                        enabled = page == pagerState.currentPage && !post.isVideo,
-                    ),
-                )
-            }
-
-            // Fully qualified: inside Column/Box scopes, Kotlin prefers the ColumnScope-member
-            // overload of AnimatedVisibility over this top-level one, which fails to resolve.
-            androidx.compose.animation.AnimatedVisibility(
-                visible = infoVisible,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopStart),
-            ) {
-                TopBar(
-                    onBack = ::handleBack,
-                    index = pagerState.currentPage,
-                    total = posts.size,
-                    rating = currentPost?.rating,
-                    onShowInfo = { infoSheetVisible = true },
-                )
-            }
-        }
-
-        androidx.compose.animation.AnimatedVisibility(
-            visible = infoVisible && currentPost != null,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            if (currentPost != null) {
-                InfoPanel(
-                    post = currentPost,
-                    postActionsRepository = postActionsRepository,
-                    wikiRepository = wikiRepository,
-                    downloadQueue = downloadQueue,
-                    onPostUpdated = onPostUpdated,
-                    onAddTagToBlacklist = onAddTagToBlacklist,
-                    onSearchTag = onSearchTag,
-                    onAddTagToSearch = onAddTagToSearch,
-                    onExcludeTagFromSearch = onExcludeTagFromSearch,
-                    onOpenArtist = onOpenArtist,
-                    onOpenComments = { commentsSheetVisible = true },
-                    site = site,
-                    downloadLocationUri = downloadLocationUri,
-                    highlightedTags = matchingBlacklistTags(currentPost),
-                )
-            }
-        }
-    }
-
-    if (infoSheetVisible && currentPost != null) {
-        PostInfoSheet(
-            post = currentPost,
+        PostViewerDeps(
+            site = site,
             postActionsRepository = postActionsRepository,
             postSetRepository = postSetRepository,
             localCollectionStore = localCollectionStore,
             wikiRepository = wikiRepository,
-            onDismiss = { infoSheetVisible = false },
-            onOpenComments = {
-                infoSheetVisible = false
-                commentsSheetVisible = true
-            },
-            onSearch = { query ->
-                infoSheetVisible = false
-                onSearchTag(query)
-            },
-            onOpenPool = { poolId ->
-                infoSheetVisible = false
-                onOpenPool(poolId)
-            },
-            site = site,
-        )
-    }
-    if (commentsSheetVisible && currentPost != null) {
-        CommentsSheet(
-            post = currentPost,
-            postActionsRepository = postActionsRepository,
             avatarRepository = avatarRepository,
-            onDismiss = { commentsSheetVisible = false },
-            onOpenProfile = onOpenProfile,
+            poolRepository = config.poolRepository,
+            downloadQueue = downloadQueue,
+            downloadLocationUri = downloadLocationUri,
+            onPostUpdated = { onPostUpdatedLatest.value(it) },
+            onSearchTag = { onSearchTagLatest.value(it) },
+            onAddTagToSearch = { onAddTagToSearchLatest.value(it) },
+            onExcludeTagFromSearch = { onExcludeTagFromSearchLatest.value(it) },
+            onAddTagToBlacklist = { onAddTagToBlacklistLatest.value(it) },
+            onOpenArtist = onOpenArtist?.let { { name: String -> onOpenArtistLatest.value?.invoke(name) } },
+            onOpenPool = { onOpenPoolLatest.value(it) },
+            onOpenProfile = { onOpenProfileLatest.value(it) },
+            onOpenComments = { commentsSheetVisible = true },
+            onBack = ::handleBack,
         )
     }
-}
 
-@Composable
-private fun TopBar(onBack: () -> Unit, index: Int, total: Int, rating: String?, onShowInfo: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent)))
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    MaterialExpressiveTheme(
+        colorScheme = viewerColorScheme(MaterialTheme.colorScheme),
+        motionScheme = MotionScheme.expressive(),
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back), tint = Color.White)
+        HorizontalPager(
+            state = pagerState,
+            modifier = modifier
+                .fillMaxSize()
+                .background(ViewerBackground),
+        ) { page ->
+            val post = posts.getOrNull(page) ?: return@HorizontalPager
+            val isCurrent = page == pagerState.currentPage
+            PostPage(
+                post = post,
+                index = page,
+                total = posts.size,
+                state = viewState,
+                deps = deps,
+                isCurrent = isCurrent,
+                loadAllowed = isCurrent && !pagerState.isScrollInProgress,
+                active = active,
+                chromeVisible = chromeVisible,
+                onToggleChrome = { chromeVisible = !chromeVisible },
+                videoLoopEnabled = videoLoopEnabled,
+                videoPlaybackSpeed = videoPlaybackSpeed,
+                videoAutoplayEnabled = videoAutoplayEnabled,
+                highlightedTags = matchingBlacklistTags(post),
+            )
         }
-        // Tabular figures keep the pill from jittering in width as the index ticks over.
-        Text(
-            text = "${index + 1} / $total",
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge.tabular(),
-            modifier = Modifier
-                .background(Color.Black.copy(alpha = 0.35f), PillShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        if (rating != null) {
-            RatingChip(rating)
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        IconButton(onClick = onShowInfo) {
-            Icon(Icons.Filled.Info, contentDescription = stringResource(R.string.action_info), tint = Color.White)
-        }
-    }
-}
 
-@Composable
-private fun RatingChip(rating: String) {
-    val (color, label) = when (rating) {
-        "s" -> RatingSafe to "S"
-        "q" -> RatingQuestionable to "Q"
-        else -> RatingExplicit to "E"
-    }
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .background(color, ChipShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        if (commentsSheetVisible && currentPost != null) {
+            CommentsSheet(
+                post = currentPost,
+                postActionsRepository = postActionsRepository,
+                avatarRepository = avatarRepository,
+                onDismiss = { commentsSheetVisible = false },
+                onOpenProfile = onOpenProfile,
+            )
+        }
     }
 }
