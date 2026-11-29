@@ -23,15 +23,15 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "one.proci.e621"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
         applicationId = "one.proci.e621"
         minSdk = 28
         targetSdk = 37
-        versionCode = 143
-        versionName = "2.42.1"
+        versionCode = 144
+        versionName = "2.42.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
