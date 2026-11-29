@@ -2,10 +2,18 @@ package one.proci.e621.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -20,8 +28,9 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +66,10 @@ enum class AppTab(
     }
 }
 
+/**
+ * The tab dock: an Expressive short navigation bar in a floating pill, inset from the screen edges
+ * and the gesture bar. Capped in width so it stays a compact pill on tablets and landscape.
+ */
 @Composable
 fun AppBottomBar(
     current: AppTab,
@@ -65,10 +78,27 @@ fun AppBottomBar(
     avatarUrl: String?,
     onSelect: (AppTab) -> Unit,
 ) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+    Surface(
+        modifier = Modifier.widthIn(max = 480.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+    ) {
+    ShortNavigationBar(
+        containerColor = Color.Transparent,
+        // The Box above already clears the gesture bar.
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    ) {
         AppTab.entries.forEach { tab ->
             val selected = tab == current
-            NavigationBarItem(
+            ShortNavigationBarItem(
                 selected = selected,
                 onClick = { onSelect(tab) },
                 label = { Text(stringResource(tab.label)) },
@@ -103,5 +133,7 @@ fun AppBottomBar(
                 },
             )
         }
+    }
+    }
     }
 }

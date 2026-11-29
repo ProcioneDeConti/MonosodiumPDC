@@ -7,18 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -33,13 +27,21 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -48,15 +50,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import one.proci.e621.R
 import one.proci.e621.data.model.Post
 import one.proci.e621.data.recovery.RecoveryQueue
@@ -140,10 +139,11 @@ fun SelectionTopBar(
 }
 
 /**
- * The floating one-row action pill shown along the bottom of the grid while selecting. Each action
+ * The Expressive floating toolbar shown along the bottom of the grid while selecting. Each action
  * enables only when it would do something for the current selection (e.g. Favorite greys out once
  * everything selected is already a favorite). Bulk progress runs as a rainbow line along its top.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SelectionActionBar(
     selected: List<Post>,
@@ -163,76 +163,69 @@ fun SelectionActionBar(
     val toUpvote = selected.filter { it.voteBy != 1 }
     val deleted = selected.filter { it.isDeleted }
 
-    Surface(
-        modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = 8.dp,
-    ) {
-        Box {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    Box(modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        HorizontalFloatingToolbar(
+            expanded = true,
+            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+        ) {
+            BarAction(
+                icon = Icons.Filled.Star,
+                tint = FavoriteGold,
+                label = stringResource(R.string.bulk_favorite),
+                enabled = idle && toFavorite.isNotEmpty(),
+                onClick = { onFavorite(toFavorite) },
+            )
+            BarAction(
+                icon = Icons.Filled.StarBorder,
+                label = stringResource(R.string.bulk_unfavorite),
+                enabled = idle && toUnfavorite.isNotEmpty(),
+                onClick = { confirmUnfavorite = toUnfavorite },
+            )
+            if (onUpvote != null) {
                 BarAction(
-                    icon = Icons.Filled.Star,
-                    tint = FavoriteGold,
-                    label = stringResource(R.string.bulk_favorite),
-                    enabled = idle && toFavorite.isNotEmpty(),
-                    onClick = { onFavorite(toFavorite) },
+                    icon = Icons.Filled.ArrowUpward,
+                    label = stringResource(R.string.quick_action_upvote),
+                    enabled = idle && toUpvote.isNotEmpty(),
+                    onClick = { onUpvote(toUpvote) },
                 )
+            }
+            if (onAddToSet != null) {
                 BarAction(
-                    icon = Icons.Filled.StarBorder,
-                    label = stringResource(R.string.bulk_unfavorite),
-                    enabled = idle && toUnfavorite.isNotEmpty(),
-                    onClick = { confirmUnfavorite = toUnfavorite },
-                )
-                if (onUpvote != null) {
-                    BarAction(
-                        icon = Icons.Filled.ArrowUpward,
-                        label = stringResource(R.string.quick_action_upvote),
-                        enabled = idle && toUpvote.isNotEmpty(),
-                        onClick = { onUpvote(toUpvote) },
-                    )
-                }
-                if (onAddToSet != null) {
-                    BarAction(
-                        icon = Icons.AutoMirrored.Filled.PlaylistAdd,
-                        label = stringResource(R.string.selection_add_to_set),
-                        enabled = idle && selected.isNotEmpty(),
-                        onClick = { onAddToSet(selected) },
-                    )
-                }
-                BarAction(
-                    icon = Icons.Filled.Download,
-                    label = stringResource(R.string.bulk_download),
+                    icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    label = stringResource(R.string.selection_add_to_set),
                     enabled = idle && selected.isNotEmpty(),
-                    onClick = { onDownload(selected) },
-                )
-                // Bulk un-delete: only when the selection holds deleted posts (searched one at a time).
-                if (deleted.isNotEmpty()) {
-                    BarAction(
-                        icon = Icons.Filled.Recycling,
-                        label = stringResource(R.string.selection_recover),
-                        badge = deleted.size,
-                        enabled = deleted.size <= RecoveryQueue.MAX_BATCH,
-                        onClick = { onRecover(deleted) },
-                    )
-                }
-            }
-            if (bulkProgress != null && !bulkProgress.finished) {
-                RainbowLinearIndicator(
-                    progress = { bulkProgress.fraction },
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(horizontal = 24.dp)
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(2.dp)),
+                    onClick = { onAddToSet(selected) },
                 )
             }
+            BarAction(
+                icon = Icons.Filled.Download,
+                label = stringResource(R.string.bulk_download),
+                enabled = idle && selected.isNotEmpty(),
+                onClick = { onDownload(selected) },
+            )
+            // Bulk un-delete: only when the selection holds deleted posts (searched one at a time).
+            if (deleted.isNotEmpty()) {
+                BarAction(
+                    icon = Icons.Filled.Recycling,
+                    label = stringResource(R.string.selection_recover),
+                    badge = deleted.size,
+                    enabled = deleted.size <= RecoveryQueue.MAX_BATCH,
+                    onClick = { onRecover(deleted) },
+                )
+            }
+        }
+        // Over the toolbar's top edge; the Box is exactly toolbar-sized, so fillMaxWidth spans the pill.
+        if (bulkProgress != null && !bulkProgress.finished) {
+            RainbowLinearIndicator(
+                progress = { bulkProgress.fraction },
+                modifier = Modifier
+                    .matchParentSize()
+                    .wrapContentHeight(Alignment.Top)
+                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+            )
         }
     }
 
@@ -254,39 +247,32 @@ fun SelectionActionBar(
     }
 }
 
+/** One toolbar icon button; its label shows as a tooltip on long-press (and is the a11y description). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RowScope.BarAction(
+private fun BarAction(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
+    tint: Color? = null,
     badge: Int? = null,
 ) {
-    val color = MaterialTheme.colorScheme.onSurface
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 8.dp)
-            .alpha(if (enabled) 1f else 0.38f),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
     ) {
-        if (badge != null) {
-            BadgedBox(badge = { Badge { Text(badge.toString()) } }) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        IconButton(onClick = onClick, enabled = enabled) {
+            // A custom tint only while enabled, so disabled buttons grey out like the rest.
+            val iconTint = if (enabled && tint != null) tint else LocalContentColor.current
+            if (badge != null) {
+                BadgedBox(badge = { Badge { Text(badge.toString()) } }) {
+                    Icon(icon, contentDescription = label, tint = iconTint)
+                }
+            } else {
+                Icon(icon, contentDescription = label, tint = iconTint)
             }
-        } else {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
         }
-        BasicText(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(color = color),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp),
-            modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
-        )
     }
 }
