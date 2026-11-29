@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -375,7 +376,7 @@ internal fun PostButtonGroup(
             modifier = segment(),
         ) {
             if (controller.isDownloadBusy) {
-                RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
+                ButtonSpinner(iconSize)
             } else {
                 Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download), modifier = Modifier.size(iconSize))
             }
@@ -390,7 +391,7 @@ internal fun PostButtonGroup(
                 modifier = if (compact) Modifier.fillMaxWidth().height(height) else Modifier.height(height),
             ) {
                 if (controller.isSharing) {
-                    RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
+                    ButtonSpinner(iconSize)
                 } else {
                     Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.action_share), modifier = Modifier.size(iconSize))
                 }
@@ -560,5 +561,16 @@ internal fun scoreColor(netScore: Int): Color {
         n > flex -> lerp(ScoreMid, ScoreHigh, (n - flex) / (cap - flex))
         n < -flex -> lerp(ScoreMid, ScoreLow, (-n - flex) / (cap - flex))
         else -> ScoreMid
+    }
+}
+
+/**
+ * A busy spinner standing in for a button icon. It takes the icon's [slot] in layout (so the button
+ * keeps its width) but draws larger, since the loading shape only fills part of its box.
+ */
+@Composable
+private fun ButtonSpinner(slot: Dp) {
+    Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
+        RainbowSpinner(modifier = Modifier.requiredSize(slot + 10.dp))
     }
 }

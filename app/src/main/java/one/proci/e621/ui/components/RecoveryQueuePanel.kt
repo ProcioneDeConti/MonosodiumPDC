@@ -79,7 +79,7 @@ fun RecoveryQueuePanel(modifier: Modifier = Modifier) {
             Column(modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (active) {
-                        RainbowSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        RainbowSpinner(modifier = Modifier.size(18.dp))
                     } else {
                         Icon(Icons.Filled.Recycling, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                     }
@@ -147,7 +147,7 @@ private fun JobRow(job: RecoveryQueue.Job, message: String?) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
         if (icon == null) {
-            RainbowSpinner(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            RainbowSpinner(modifier = Modifier.size(14.dp))
         } else {
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
         }

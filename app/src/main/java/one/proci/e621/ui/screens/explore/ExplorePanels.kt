@@ -85,7 +85,7 @@ internal fun QueryTermChip(term: QueryTerm, category: TagCategory, onRemove: () 
 internal fun CountLabel(count: CountState, modifier: Modifier = Modifier) {
     Box(modifier) {
         when (count) {
-            CountState.Loading -> RainbowLinearIndicator(Modifier.width(72.dp).height(4.dp).align(Alignment.CenterStart))
+            CountState.Loading -> RainbowLinearIndicator(Modifier.width(72.dp).height(10.dp).align(Alignment.CenterStart))
             else -> Text(countText(count), style = MaterialTheme.typography.titleSmall)
         }
     }

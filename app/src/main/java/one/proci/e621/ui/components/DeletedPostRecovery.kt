@@ -281,7 +281,7 @@ fun DeletedPostRecovery(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = !loading, onClick = ::recover) {
                     if (loading) {
-                        RainbowSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        RainbowSpinner(modifier = Modifier.size(18.dp))
                     } else {
                         Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
@@ -343,7 +343,7 @@ private fun OverlayButton(
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         if (spinner) {
-            RainbowSpinner(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+            RainbowSpinner(modifier = Modifier.size(14.dp))
         } else if (icon != null) {
             Icon(icon, contentDescription = null, tint = tint.copy(alpha = if (enabled) 0.9f else 0.4f), modifier = Modifier.size(16.dp))
         }

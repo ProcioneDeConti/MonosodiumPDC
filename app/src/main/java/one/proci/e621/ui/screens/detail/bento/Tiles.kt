@@ -550,7 +550,7 @@ private fun CommentsTile(ctx: TileContext) {
                     )
                 }
             }
-            loading -> RainbowSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            loading -> RainbowSpinner(modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -654,7 +654,7 @@ private fun PoolTile(ctx: TileContext) {
                     )
                 }
             }
-            !failed && repository != null -> RainbowSpinner(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            !failed && repository != null -> RainbowSpinner(modifier = Modifier.size(18.dp))
         }
     }
 }

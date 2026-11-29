@@ -47,7 +47,7 @@ fun NetworkImage(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(3.dp),
+                    .height(10.dp),
             )
         }
     }

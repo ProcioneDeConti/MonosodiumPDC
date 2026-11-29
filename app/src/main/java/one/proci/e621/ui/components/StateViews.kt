@@ -80,7 +80,7 @@ fun LoadingState(modifier: Modifier = Modifier, message: String? = null) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        RainbowSpinner(strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+        RainbowSpinner(modifier = Modifier.size(36.dp))
         if (message != null) {
             Spacer(Modifier.height(14.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

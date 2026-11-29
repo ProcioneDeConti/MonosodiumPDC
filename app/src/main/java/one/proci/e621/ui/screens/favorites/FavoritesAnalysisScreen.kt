@@ -76,7 +76,7 @@ fun FavoritesAnalysisScreen(
             if (state.running) {
                 ListCard {
                     Text(stringResource(R.string.fav_analysis_progress, state.fetched))
-                    RainbowLinearIndicator(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp))
+                    RainbowLinearIndicator(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp))
                 }
             }
             state.error?.let { ErrorState(message = it, onRetry = onRestart) }

@@ -376,7 +376,7 @@ private fun UploadKarmaBar(karma: Int) {
         }
         RainbowLinearIndicator(
             progress = { progress.percent },
-            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            modifier = Modifier.fillMaxWidth().height(10.dp),
         )
         Text(
             if (progress.isMax) {
