@@ -3,7 +3,8 @@ package one.proci.e621.ui.theme
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -71,8 +72,12 @@ fun E621Theme(
     // Applied last so the faint tint follows whichever primary ended up in use.
     colorScheme = colorScheme.withTonalSurfaces(darkTheme, surfaceStyle)
 
-    MaterialTheme(
+    // Expressive app-wide: springy MotionScheme.expressive() drives every M3 component's motion
+    // (menus, sheets, switches, buttons), and the expressive theme flips components to their
+    // Material 3 Expressive defaults.
+    MaterialExpressiveTheme(
         colorScheme = colorScheme,
+        motionScheme = MotionScheme.expressive(),
         typography = E621Typography,
         shapes = E621Shapes,
         content = content,
