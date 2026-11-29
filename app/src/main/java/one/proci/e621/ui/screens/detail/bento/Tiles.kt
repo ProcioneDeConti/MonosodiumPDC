@@ -5,6 +5,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -135,6 +141,8 @@ internal class TileContext(
     val tagActions: TagActions,
     /** True once this page is the settled current one; network-backed tiles wait for it. */
     val loadAllowed: Boolean,
+    /** The detent progress (0 collapsed, 1 open), for tiles that animate once they're revealed. */
+    val progress: () -> Float = { 1f },
 )
 
 @Composable
@@ -310,7 +318,14 @@ private fun ScoreTile(ctx: TileContext) {
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                ScoreRing(up = score.up, down = -score.down, modifier = Modifier.size(64.dp))
+                // Sweeps in once per post, the first time the details are mostly open (the
+                // tile already sits in the collapsed sliver, so composing isn't "shown").
+                val sweep = remember(ctx.post.id) { Animatable(0f) }
+                LaunchedEffect(ctx.post.id) {
+                    snapshotFlow { ctx.progress() > 0.5f }.first { it }
+                    sweep.animateTo(1f, tween(durationMillis = 900, easing = FastOutSlowInEasing))
+                }
+                ScoreRing(up = score.up, down = -score.down, sweep = { sweep.value }, modifier = Modifier.size(64.dp))
                 AnimatedCount(
                     value = score.total,
                     color = scoreColor(score.total),
@@ -356,7 +371,7 @@ private fun ScoreTile(ctx: TileContext) {
 
 /** A ring split into an upvote (green) arc and a downvote (red) arc; grey when nobody voted. */
 @Composable
-private fun ScoreRing(up: Int, down: Int, modifier: Modifier = Modifier) {
+private fun ScoreRing(up: Int, down: Int, sweep: () -> Float, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Box(
         modifier = modifier.drawBehind {
@@ -369,10 +384,20 @@ private fun ScoreRing(up: Int, down: Int, modifier: Modifier = Modifier) {
                 drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
                 return@drawBehind
             }
+            // [sweep] (0..1) draws the ring clockwise from 12 o'clock; the part not reached yet
+            // shows the plain track.
+            val drawn = 360f * sweep()
+            if (drawn < 360f) drawArc(track, -90f + drawn, 360f - drawn, false, topLeft, arcSize, style = Stroke(stroke))
             val gap = if (up > 0 && down > 0) 8f else 0f
             val upSweep = 360f * up / total
-            if (up > 0) drawArc(ScoreHigh, -90f + gap / 2, upSweep - gap, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
-            if (down > 0) drawArc(ScoreLow, -90f + upSweep + gap / 2, 360f - upSweep - gap, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            val upArc = (minOf(upSweep, drawn) - gap).coerceAtLeast(0f)
+            if (up > 0 && upArc > 0f) {
+                drawArc(ScoreHigh, -90f + gap / 2, upArc, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            val downArc = (drawn - upSweep - gap).coerceAtLeast(0f)
+            if (down > 0 && downArc > 0f) {
+                drawArc(ScoreLow, -90f + upSweep + gap / 2, downArc, false, topLeft, arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
         },
     )
 }
@@ -384,7 +409,23 @@ private fun FavoritesTile(ctx: TileContext) {
         if (favorited) FavoriteGold.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceContainerHigh,
         label = "favTile",
     )
+    // Favoriting flips the tile over (a full turn, so it lands face up) as it goes gold;
+    // unfavoriting just fades back. Keyed on post.id so paging never flips it.
+    val flip = remember(ctx.post.id) { Animatable(0f) }
+    var lastFavorited by remember(ctx.post.id) { mutableStateOf(favorited) }
+    val flipSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(favorited) {
+        if (favorited && !lastFavorited) {
+            flip.snapTo(0f)
+            flip.animateTo(360f, flipSpec)
+        }
+        lastFavorited = favorited
+    }
     BentoTile(
+        modifier = Modifier.graphicsLayer {
+            rotationY = flip.value
+            cameraDistance = 12f * density
+        },
         label = stringResource(R.string.info_favorites),
         container = container,
         onClick = { if (!ctx.controller.isFavoriting) ctx.controller.toggleFavorite() },

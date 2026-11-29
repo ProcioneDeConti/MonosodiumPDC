@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -336,7 +336,7 @@ internal fun PostPage(
                     controller = controller,
                     onOpenComments = deps.onOpenComments,
                     compact = true,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 CookieFavoriteButton(post = post, controller = controller, size = 40.dp, showCount = false)
             }
@@ -358,7 +358,7 @@ internal fun PostPage(
                 post = post,
                 state = state,
                 listState = listState,
-                ctx = TileContext(post, deps, controller, tagActions, loadAllowed),
+                ctx = TileContext(post, deps, controller, tagActions, loadAllowed, progress = { state.progress }),
                 bottomPadding = with(density) { navBottom.toDp() } + 16.dp,
             )
         }
@@ -423,6 +423,10 @@ private fun BentoList(
     bottomPadding: androidx.compose.ui.unit.Dp,
 ) {
     val rows = remember(post, ctx.deps.site) { layoutBento(bentoTiles(post, ctx.deps.site)) }
+    // Stagger index of each row's first cell. Row 0 is the sliver peeking out while collapsed,
+    // so it stays put; the rest count up from 0 in reading order.
+    val firstIndex = remember(rows) { rows.runningFold(0) { acc, row -> acc + row.cells.size }.map { it - rows[0].cells.size } }
+    val riseDistance = with(LocalDensity.current) { 28.dp.toPx() }
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -431,21 +435,49 @@ private fun BentoList(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 0.dp, bottom = bottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(rows, key = { row -> row.cells.joinToString { it.kind.name } }) { row ->
+        itemsIndexed(rows, key = { _, row -> row.cells.joinToString { it.kind.name } }) { rowIndex, row ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (row.cells.size > 1) Modifier.height(IntrinsicSize.Min) else Modifier),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                row.cells.forEach { cell ->
-                    Box(modifier = Modifier.weight(cell.span.toFloat() / BENTO_COLUMNS).fillMaxHeight()) {
+                row.cells.forEachIndexed { cellIndex, cell ->
+                    val stagger = if (rowIndex == 0) null else firstIndex[rowIndex] + cellIndex
+                    Box(
+                        modifier = Modifier
+                            .weight(cell.span.toFloat() / BENTO_COLUMNS)
+                            .fillMaxHeight()
+                            .then(
+                                if (stagger == null) {
+                                    Modifier
+                                } else {
+                                    // Driven by the drag itself, not a timer, so the tiles rise
+                                    // with the finger and sink back when it reverses.
+                                    Modifier.graphicsLayer {
+                                        val t = tileReveal(state.progress, stagger)
+                                        alpha = t
+                                        translationY = (1f - t) * riseDistance
+                                    }
+                                },
+                            ),
+                    ) {
                         BentoTileContent(cell.kind, ctx)
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * 0..1 reveal of the [index]th staggered tile at detent [progress]: each tile starts 0.04 later
+ * than the one before over a 0.6 window. The delay is capped so even the last tile of a long
+ * post is fully shown once the details are open.
+ */
+internal fun tileReveal(progress: Float, index: Int): Float {
+    val delay = (index * 0.04f).coerceAtMost(0.4f)
+    return ((progress - delay) / 0.6f).coerceIn(0f, 1f)
 }
 
 @Composable

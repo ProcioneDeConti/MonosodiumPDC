@@ -15,6 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.graphics.shapes.Morph
 import com.google.android.material.color.utilities.DynamicColor
 import com.google.android.material.color.utilities.Hct
 import com.google.android.material.color.utilities.MaterialDynamicColors
@@ -172,4 +180,35 @@ private fun lerp(a: ColorScheme, b: ColorScheme, t: Float): ColorScheme {
         onTertiaryFixed = l(a.onTertiaryFixed, b.onTertiaryFixed),
         onTertiaryFixedVariant = l(a.onTertiaryFixedVariant, b.onTertiaryFixedVariant),
     )
+}
+
+/**
+ * A [Shape] for one frame of a [Morph]: the polygons are normalised to a unit square, so this
+ * scales them to the layout size and turns them by [rotation] degrees about the centre. Built
+ * fresh per frame from a graphicsLayer, so the animation never recomposes.
+ */
+class MorphShape(
+    private val morph: Morph,
+    private val progress: Float,
+    private val rotation: Float = 0f,
+) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val path = Path()
+        var first = true
+        for (c in morph.asCubics(progress)) {
+            if (first) {
+                path.moveTo(c.anchor0X, c.anchor0Y)
+                first = false
+            }
+            path.cubicTo(c.control0X, c.control0Y, c.control1X, c.control1Y, c.anchor1X, c.anchor1Y)
+        }
+        path.close()
+        val matrix = Matrix()
+        matrix.translate(size.width / 2f, size.height / 2f)
+        matrix.rotateZ(rotation)
+        matrix.translate(-size.width / 2f, -size.height / 2f)
+        matrix.scale(size.width, size.height)
+        path.transform(matrix)
+        return Outline.Generic(path)
+    }
 }

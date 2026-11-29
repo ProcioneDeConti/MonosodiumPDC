@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,7 +46,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.toShape
+import androidx.graphics.shapes.Morph
+import one.proci.e621.ui.theme.MorphShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -285,7 +287,8 @@ internal fun PostButtonGroup(
 ) {
     val height = if (compact) 40.dp else 52.dp
     val iconSize = if (compact) 18.dp else 20.dp
-    val padding = PaddingValues(horizontal = if (compact) 8.dp else 12.dp)
+    val padding = PaddingValues(horizontal = if (compact) 4.dp else 12.dp)
+    val countGap = if (compact) 4.dp else 6.dp
     val countStyle = (if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
     var shareMenuExpanded by remember { mutableStateOf(false) }
 
@@ -294,6 +297,10 @@ internal fun PostButtonGroup(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Docked beside the header thumbnail there's less room than the segments' minimum
+        // widths add up to, which crushed whichever came last (Share). Compact segments split
+        // the row by weight instead; the vote segment gets more for its score.
+        fun segment(weight: Float = 1f) = if (compact) Modifier.weight(weight).fillMaxHeight() else Modifier.fillMaxHeight()
         val upvoted = post.voteBy == 1
         ToggleButton(
             checked = upvoted,
@@ -301,10 +308,10 @@ internal fun PostButtonGroup(
             enabled = !controller.isVoting,
             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
             contentPadding = padding,
-            modifier = Modifier.fillMaxHeight(),
+            modifier = segment(1.6f),
         ) {
             Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.action_upvote), modifier = Modifier.size(iconSize))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(countGap))
             AnimatedCount(
                 value = post.score.total,
                 color = if (upvoted) MaterialTheme.colorScheme.onPrimary else scoreColor(post.score.total),
@@ -318,7 +325,7 @@ internal fun PostButtonGroup(
             enabled = !controller.isVoting,
             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             contentPadding = padding,
-            modifier = Modifier.fillMaxHeight(),
+            modifier = segment(),
         ) {
             Icon(Icons.Filled.ArrowDownward, contentDescription = stringResource(R.string.action_downvote), modifier = Modifier.size(iconSize))
         }
@@ -327,7 +334,7 @@ internal fun PostButtonGroup(
             onCheckedChange = { onOpenComments() },
             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             contentPadding = padding,
-            modifier = Modifier.fillMaxHeight(),
+            modifier = segment(),
         ) {
             Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = stringResource(R.string.action_comments), modifier = Modifier.size(iconSize))
             // The docked row beside the header thumbnail has no room for it; the Comments tile
@@ -343,7 +350,7 @@ internal fun PostButtonGroup(
             enabled = !controller.isDownloadBusy,
             shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
             contentPadding = padding,
-            modifier = Modifier.fillMaxHeight(),
+            modifier = segment(),
         ) {
             if (controller.isDownloadBusy) {
                 RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
@@ -351,14 +358,14 @@ internal fun PostButtonGroup(
                 Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.download), modifier = Modifier.size(iconSize))
             }
         }
-        Box {
+        Box(modifier = if (compact) Modifier.weight(1f) else Modifier) {
             ToggleButton(
                 checked = false,
                 onCheckedChange = { shareMenuExpanded = true },
                 enabled = !controller.isSharing,
                 shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                 contentPadding = padding,
-                modifier = Modifier.height(height),
+                modifier = if (compact) Modifier.fillMaxWidth().height(height) else Modifier.height(height),
             ) {
                 if (controller.isSharing) {
                     RainbowSpinner(modifier = Modifier.size(iconSize), strokeWidth = 2.dp)
@@ -412,22 +419,29 @@ internal fun CookieFavoriteButton(
         label = "favContainer",
     )
     val content = if (favorited) Color.Black else FavoriteGold
-    // Pops the star when it flips to favorited (not on page change, hence keyed on post.id).
-    val starScale = remember(post.id) { Animatable(1f) }
-    var lastFavorited by remember(post.id) { mutableStateOf(favorited) }
+    // Circle when not favorited, cookie when favorited, morphing on the expressive spatial
+    // spring (its overshoot exaggerates the scallops for a beat). Each toggle also turns the
+    // shape a little, a third of a scallop either way. Keyed on post.id so a page change
+    // snaps rather than animates.
+    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
+    val morphProgress = remember(post.id) { Animatable(if (favorited) 1f else 0f) }
+    val spin = remember(post.id) { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(favorited) {
-        if (favorited && !lastFavorited) {
-            starScale.snapTo(0.6f)
-            starScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-        }
-        lastFavorited = favorited
+        val target = if (favorited) 1f else 0f
+        if (morphProgress.targetValue == target) return@LaunchedEffect
+        launch { spin.animateTo(spin.targetValue + if (favorited) 40f else -40f, spatial) }
+        morphProgress.animateTo(target, spatial)
     }
     val label = stringResource(R.string.action_favorite)
 
     Box(
         modifier = modifier
             .size(size)
-            .clip(MaterialShapes.Cookie9Sided.toShape())
+            .graphicsLayer {
+                shape = MorphShape(morph, morphProgress.value, spin.value)
+                clip = true
+            }
             .background(container)
             .toggleable(
                 value = favorited,
@@ -443,12 +457,7 @@ internal fun CookieFavoriteButton(
                 if (favorited) Icons.Filled.Star else Icons.Filled.StarBorder,
                 contentDescription = null,
                 tint = content,
-                modifier = Modifier
-                    .size(size * 0.42f)
-                    .graphicsLayer {
-                        scaleX = starScale.value
-                        scaleY = starScale.value
-                    },
+                modifier = Modifier.size(size * 0.42f),
             )
             if (showCount) {
                 Text(
