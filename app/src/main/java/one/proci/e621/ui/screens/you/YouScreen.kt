@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Download
@@ -89,6 +90,7 @@ fun YouScreen(
     onOpenCollections: () -> Unit,
     onOpenWiki: () -> Unit,
     onOpenAdvancedSearch: () -> Unit,
+    onOpenExplore: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenRecovered: () -> Unit,
@@ -172,6 +174,7 @@ fun YouScreen(
                     .clip(CardShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer),
             ) {
+                ListRow(Icons.Filled.AutoAwesome, stringResource(R.string.explore_title), onOpenExplore)
                 ListRow(Icons.Filled.Tune, stringResource(R.string.advanced_search_title), onOpenAdvancedSearch)
                 // Deleted-post recovery: everything un-deleted so far, and your own deleted favorites to un-delete.
                 ListRow(Icons.Filled.Recycling, stringResource(R.string.recovered_title), onOpenRecovered)

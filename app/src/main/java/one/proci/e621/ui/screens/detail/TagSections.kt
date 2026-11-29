@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MenuBook
@@ -84,6 +85,8 @@ internal class TagActions(
     val onOpenArtist: ((String) -> Unit)?,
     /** Lowercased tags that made this post match the blacklist; their chips get a caution border. */
     val highlightedTags: Set<String>,
+    /** Opens the tag explorer seeded with this tag; null hides the menu item. */
+    val onExplore: ((String) -> Unit)? = null,
 )
 
 @Composable
@@ -238,6 +241,16 @@ internal fun TagMenuHost(
                     showRelated = true
                 },
             )
+            actions.onExplore?.let { onExplore ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tag_menu_explore)) },
+                    leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
+                    onClick = {
+                        onDismiss()
+                        onExplore(tag.name)
+                    },
+                )
+            }
             if (tag.category == TagCategory.ARTIST && onOpenArtist != null) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.tag_menu_artist_page)) },

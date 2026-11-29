@@ -57,6 +57,7 @@ class E621Application : Application(), SingletonImageLoader.Factory {
     val popularRepository by lazy { PopularRepository(apiService) }
     val postSetRepository by lazy { PostSetRepository(apiService) }
     val tagSuggestionRepository by lazy { TagSuggestionRepository(apiService) }
+    val tagGraphRepository by lazy { one.proci.e621.data.repository.TagGraphRepository(apiService, userPreferences.settingsState) }
     val messagesRepository by lazy { MessagesRepository(apiService) }
     val forumRepository by lazy { ForumRepository(apiService) }
     val avatarRepository by lazy { AvatarRepository(apiService) }

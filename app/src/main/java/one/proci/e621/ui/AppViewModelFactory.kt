@@ -100,6 +100,20 @@ class AppViewModelFactory(private val app: E621Application) : ViewModelProvider.
                 PostSetContentViewModel(setId, app.postSetRepository, app.userPreferences, app.postActionsRepository) as T
         }
 
+    /** One explore session per back-stack entry; blank [seed] opens the user's own sky. */
+    fun exploreViewModelFactory(seed: String): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                one.proci.e621.ui.screens.explore.ExploreViewModel(
+                    initialSeed = seed.ifBlank { null },
+                    tags = app.tagGraphRepository,
+                    posts = app.postRepository,
+                    suggestions = app.tagSuggestionRepository,
+                    settings = app.userPreferences.settingsState,
+                ) as T
+        }
+
     /** Progressive `fav:<username>` breakdown - see [FavoritesAnalysisViewModel]. */
     fun favoritesAnalysisViewModelFactory(username: String): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {

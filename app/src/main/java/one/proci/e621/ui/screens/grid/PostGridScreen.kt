@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
@@ -192,6 +193,13 @@ private fun withRandomOrder(query: String): String =
     (query.trim().split(Regex("\\s+")).filter { it.isNotBlank() && !it.startsWith("order:", ignoreCase = true) } +
         "order:random").joinToString(" ")
 
+/** The query's plain tags (no metatags, negations or OR-groups), space-separated, for the explorer. */
+private fun exploreSeed(query: String): String = query.split(' ')
+    .map { it.trim().lowercase() }
+    .filter { it.isNotEmpty() && ':' !in it && !it.startsWith("-") && !it.startsWith("~") && it != "(" && it != ")" }
+    .distinct()
+    .joinToString(" ")
+
 private fun List<SearchTag>.joinToQuery(): String = joinToString(" ") { it.token }
 
 private fun formatPostCount(count: Int): String = when {
@@ -221,6 +229,8 @@ fun PostGridScreen(
     modifier: Modifier = Modifier,
     /** "Show seen posts" from the seen-it-all empty state (switches hide mode back to dim). */
     onShowSeen: () -> Unit = {},
+    /** Opens the tag explorer seeded with the given plain tags; null hides the button. */
+    onExplore: ((String) -> Unit)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val selection = one.proci.e621.ui.components.rememberGridSelectionState()
@@ -246,6 +256,9 @@ fun PostGridScreen(
                             onQueryChange = onQueryChange,
                             onSearchSubmit = onSearchSubmit,
                             onShuffle = { onSearchSubmit(withRandomOrder(state.activeQuery)) },
+                            onExplore = onExplore?.let { explore ->
+                                exploreSeed(state.activeQuery).takeIf { it.isNotEmpty() }?.let { seed -> { explore(seed) } }
+                            },
                             blacklistDisabled = state.blacklistDisabled,
                             onSetBlacklistDisabled = onSetBlacklistDisabled,
                             tagSuggestionRepository = tagSuggestionRepository,
@@ -319,6 +332,7 @@ private fun SearchTopBar(
     onQueryChange: (String) -> Unit,
     onSearchSubmit: (String) -> Unit,
     onShuffle: () -> Unit,
+    onExplore: (() -> Unit)?,
     blacklistDisabled: Boolean,
     onSetBlacklistDisabled: (Boolean) -> Unit,
     tagSuggestionRepository: TagSuggestionRepository,
@@ -581,6 +595,11 @@ private fun SearchTopBar(
                 exit = shrinkHorizontally() + fadeOut(),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onExplore != null) {
+                        IconButton(onClick = onExplore) {
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = stringResource(R.string.explore_title))
+                        }
+                    }
                     IconButton(onClick = onShuffle) {
                         Icon(
                             Icons.Filled.Shuffle,

@@ -30,8 +30,8 @@ android {
         applicationId = "one.proci.e621"
         minSdk = 28
         targetSdk = 37
-        versionCode = 150
-        versionName = "2.47.0"
+        versionCode = 154
+        versionName = "2.50.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -16,14 +16,5 @@ data class TagSuggestion(
     @SerialName("antecedent_name") val antecedentName: String? = null,
 ) {
     val tagCategory: TagCategory
-        get() = when (category) {
-            1 -> TagCategory.ARTIST
-            2 -> TagCategory.CONTRIBUTOR
-            3 -> TagCategory.COPYRIGHT
-            4 -> TagCategory.CHARACTER
-            5 -> TagCategory.SPECIES
-            7 -> TagCategory.META
-            8 -> TagCategory.LORE
-            else -> TagCategory.GENERAL
-        }
+        get() = tagCategoryOf(category)
 }

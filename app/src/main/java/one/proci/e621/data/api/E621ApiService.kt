@@ -209,6 +209,20 @@ interface E621ApiService {
     ): List<UserFeedback>
 
     /** `name` is already wildcarded (e.g. "fo*") by the caller; e621 resolves aliases server-side. */
+    /**
+     * Public. Full tag rows, including the weighted `related_tags` string the tag explorer is
+     * built on. [names] is a comma-separated list of exact names; null lists every tag (pair with
+     * [order] = "count" for the most-used ones).
+     */
+    @GET("tags.json")
+    suspend fun getTags(
+        @Query("search[name]") names: String? = null,
+        @Query("search[order]") order: String? = null,
+        @Query("search[hide_empty]") hideEmpty: Boolean? = null,
+        @Query("search[category]") category: Int? = null,
+        @Query("limit") limit: Int = 100,
+    ): List<one.proci.e621.data.model.TagInfo>
+
     @GET("tags/autocomplete.json")
     suspend fun autocompleteTags(@Query("search[name_matches]") name: String): List<TagSuggestion>
 

@@ -116,6 +116,7 @@ internal object Routes {
     const val POST_SET_CONTENT = "post_set/{setId}"
     const val USER_FEEDBACK = "user_feedback/{id}/{username}"
     const val USER_COMMENTS = "user_comments/{id}/{username}"
+    const val EXPLORE = "explore?seed={seed}"
 
     fun search(id: Int, query: String) = "search/$id/${Uri.encode(query)}"
     fun detail(source: String, searchId: Int, index: Int) = "detail/$source/$searchId/$index"
@@ -135,6 +136,8 @@ internal object Routes {
     fun userComments(id: Long, username: String) = "user_comments/$id/${Uri.encode(username)}"
     fun favAnalysis(username: String) = "favorites_analysis/${Uri.encode(username)}"
     fun artist(name: String) = "artist/${Uri.encode(name)}"
+    /** Blank [seed] opens the user's own sky. */
+    fun explore(seed: String = "") = "explore?seed=${Uri.encode(seed)}"
 }
 
 private const val SOURCE_SEARCH = "search"
@@ -248,6 +251,11 @@ fun E621NavGraph(
         navController.navigate(Routes.collectionContent(id))
     }
 
+    fun navigateToExplore(seed: String) {
+        navController.navigate(Routes.explore(seed))
+    }
+    val onExploreTag = remember { { tag: String -> navigateToExplore(tag) } }
+
     var lastBrowseQuery by remember { mutableStateOf("") }
     val notifications by notificationsViewModel.uiState.collectAsStateWithLifecycle()
     val currentEntry by navController.currentBackStackEntryAsState()
@@ -322,6 +330,7 @@ fun E621NavGraph(
         one.proci.e621.ui.screens.detail.LocalPostViewConfig provides one.proci.e621.ui.screens.detail.PostViewConfig(
             openExpanded = userSettings.openPostsExpanded,
             poolRepository = app.poolRepository,
+            onExploreTag = onExploreTag,
         ),
     ) {
     @Composable
@@ -429,6 +438,7 @@ fun E621NavGraph(
                 postSetRepository = app.postSetRepository,
                 tagSuggestionRepository = app.tagSuggestionRepository,
                 onShowSeen = { searchViewModel.setSeenMode(one.proci.e621.data.settings.SeenMode.DIM) },
+                onExplore = onExploreTag,
             )
         }
         sharedComposable(
@@ -1041,12 +1051,35 @@ fun E621NavGraph(
                 onOpenCollections = { navController.navigate(Routes.COLLECTIONS) },
                 onOpenWiki = { navController.navigate(Routes.WIKI) },
                 onOpenAdvancedSearch = { navController.navigate(Routes.ADVANCED_SEARCH) },
+                onOpenExplore = { navigateToExplore("") },
                 onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },
                 onOpenDashboard = { navController.navigate(Routes.DASHBOARD) },
                 onOpenRecovered = { navController.navigate(Routes.RECOVERED) },
                 onOpenDeletedFavorites = { navigateToSearch("fav:${userSettings.username} status:deleted") },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             )
+        }
+        sharedComposable(
+            route = Routes.EXPLORE,
+            arguments = listOf(navArgument("seed") { type = NavType.StringType; defaultValue = "" }),
+        ) { backStackEntry ->
+            val seed = Uri.decode(backStackEntry.arguments?.getString("seed") ?: "")
+            val exploreFactory = remember(backStackEntry) { factory.exploreViewModelFactory(seed) }
+            val exploreViewModel: one.proci.e621.ui.screens.explore.ExploreViewModel =
+                viewModel(viewModelStoreOwner = backStackEntry, factory = exploreFactory)
+            val state by exploreViewModel.state.collectAsStateWithLifecycle()
+            val exploreActions = remember {
+                one.proci.e621.ui.screens.explore.ExploreActions(
+                    onBack = { navController.popBackStack() },
+                    onSearch = ::navigateToSearch,
+                    onOpenPost = { id -> navController.navigate(Routes.postDetail(id)) },
+                    onOpenArtist = ::navigateToArtist,
+                    onAddToBlacklist = ::addTagToBlacklist,
+                    onFetchRelated = app.postActionsRepository::fetchRelatedTags,
+                    onFetchWiki = { title -> app.wikiRepository.fetchPage(title)?.body },
+                )
+            }
+            one.proci.e621.ui.screens.explore.ExploreScreen(exploreViewModel, state, exploreActions)
         }
         sharedComposable(Routes.WIKI) {
             val state by wikiViewModel.uiState.collectAsStateWithLifecycle()

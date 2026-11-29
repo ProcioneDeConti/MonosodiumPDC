@@ -13,6 +13,21 @@ val NON_ARTIST_TAGS = setOf(
 )
 
 /**
+ * File/format/meta tags that sit in nearly every tag's related list, so they'd crowd the tag
+ * explorer's sky without saying anything about the subject. Meta-category tags are dropped
+ * separately; this covers the general-category ones and a few meta staples by name.
+ */
+val NOISE_TAGS = setOf(
+    "hi_res", "absurd_res", "low_res", "superabsurd_res",
+    "digital_media_(artwork)", "traditional_media_(artwork)", "digital_drawing_(artwork)",
+    "16:9", "4:3", "3:2", "5:4", "widescreen",
+    "text", "english_text", "dialogue", "signature", "watermark", "url", "logo",
+    "animated", "short_playtime", "long_playtime", "sound", "webm", "has_audio",
+    "monochrome", "colored", "sketch", "simple_background", "white_background", "transparent_background",
+    "invalid_tag", "tagme", "conditional_dnp", "avoid_posting", "sound_warning",
+)
+
+/**
  * Tag categories that credit the person behind a post, in order of preference. The first one
  * with any real (non-[NON_ARTIST_TAGS]) tag wins.
  *

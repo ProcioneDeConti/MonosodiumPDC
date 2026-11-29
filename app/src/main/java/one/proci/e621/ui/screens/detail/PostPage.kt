@@ -183,7 +183,8 @@ internal fun PostPage(
         site = deps.site,
         onPostUpdated = deps.onPostUpdated,
     )
-    val tagActions = remember(deps, highlightedTags) {
+    val onExploreTag = LocalPostViewConfig.current.onExploreTag
+    val tagActions = remember(deps, highlightedTags, onExploreTag) {
         TagActions(
             onAddToBlacklist = deps.onAddTagToBlacklist,
             onSearch = deps.onSearchTag,
@@ -193,6 +194,7 @@ internal fun PostPage(
             onFetchWiki = deps.wikiRepository?.let { repo -> { title -> repo.fetchPage(title)?.body } },
             onOpenArtist = deps.onOpenArtist,
             highlightedTags = highlightedTags,
+            onExplore = onExploreTag,
         )
     }
     if (twoPane) {

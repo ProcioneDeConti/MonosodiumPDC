@@ -167,6 +167,8 @@ fun PostDetentBackHandler(state: PostViewState, enabled: Boolean = true) {
 data class PostViewConfig(
     val openExpanded: Boolean = false,
     val poolRepository: PoolRepository? = null,
+    /** Opens the tag explorer from a tag's menu. Keep the lambda stable (remembered) at the provider. */
+    val onExploreTag: ((String) -> Unit)? = null,
 )
 
 val LocalPostViewConfig = compositionLocalOf { PostViewConfig() }

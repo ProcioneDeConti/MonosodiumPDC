@@ -273,6 +273,33 @@
 
     <string name="tag_menu_add_blacklist">Add to blacklist</string>
     <string name="tag_menu_related">Related tags</string>
+    <string name="tag_menu_explore">Explore from here</string>
+    <string name="explore_title">Explore tags</string>
+    <string name="explore_hint">Tap stars to build a search. Long-press one for more, or twist with two fingers to turn the sky.</string>
+    <string name="explore_seed_hint">Start from a tag</string>
+    <string name="explore_recentre">Re-centre</string>
+    <string name="explore_search">Search</string>
+    <string name="explore_remove_term">Remove</string>
+    <string name="explore_hub_yours">Your sky</string>
+    <string name="explore_hub_popular">Popular tags</string>
+    <string name="explore_unknown_tag">No tag called \"%1$s\"</string>
+    <string name="explore_no_related">No related tags for %1$s yet. Try a broader one.</string>
+    <string name="explore_count_about">~%1$s posts</string>
+    <string name="explore_count_at_least">%1$d+ posts</string>
+    <string name="explore_count_failed">Couldn\'t count posts</string>
+    <string name="explore_your_search">Your search</string>
+    <string name="explore_show_list">Show as list</string>
+    <string name="explore_show_sky">Show as sky</string>
+    <string name="explore_section_picked">In your search</string>
+    <string name="explore_section_related">Related</string>
+    <string name="explore_section_new">Found along the way</string>
+    <string name="explore_state_selected">In search</string>
+    <string name="explore_state_excluded">Excluded</string>
+    <string name="explore_sky_description">Tag sky. Use the list view button in the top bar to browse these tags as a list.</string>
+    <plurals name="explore_count_exact">
+        <item quantity="one">%1$d post</item>
+        <item quantity="other">%1$d posts</item>
+    </plurals>
     <string name="tag_menu_wiki">Wiki page</string>
     <string name="tag_menu_artist_page">Artist page</string>
     <string name="artist_not_found">No artist page for this tag.</string>
@@ -458,6 +485,7 @@
         entries in each array - drop the oldest pair once there are more than 10.
     -->
     <string-array name="whats_new_versions">
+        <item>2.50.1</item>
         <item>2.47.0</item>
         <item>2.42.1</item>
         <item>2.42.0</item>
@@ -469,6 +497,7 @@
         <item>2.6.3</item>
     </string-array>
     <string-array name="whats_new_entries">
+        <item>• New: Explore tags, a starry map of related tags. Open it from You &gt; Explore tags, from \"Explore from here\" in any tag\'s menu, or with the sparkle button above search results.\n• Tap stars to build a search as you go: each one links into your chain and brings its own related tags into view. Long-press a star to exclude it or open the usual tag menu, and twist with two fingers to turn the sky in 3D.\n• See a post count and preview thumbnails as you pick, then hit Search to dive in.\n• Prefer plain chips? The list button shows the same tags as a list. On tablets and in landscape, your search sits in a panel beside the sky.</item>
         <item>• A new post viewer: the picture gets the screen, with the artist, a vote / comments / save / share button group and a favourite button along the bottom.\n• Drag up (or tap the handle) to open the details: the picture shrinks into the header and everything about the post is laid out as tiles - artist, score, favourites, species, comments with the latest one, the pool with its neighbouring posts, tags (tap to show all), file, upload, sources, relationships, description and a More tile with the rest. Drag down or press back to close.\n• Swiping to the next post keeps the details open, and a new Settings option can open every post that way.\n• The viewer takes its colours from each post\'s art: the tiles, buttons and background are tinted to match, with the art\'s main colours shown beside the artist. Mostly grey or black-and-white posts keep the usual colours.\n• Posts with sound now show a warning icon in the top bar.\n• Livelier motion: the favourite button morphs from a circle into a cookie and spins when you tap it, tiles rise in one after another as you drag the details open, the score ring sweeps in, and the Favourites tile flips over as it turns gold. Favouriting sends out a little burst of stars, and upvoting a splash of thumbs.\n• On tablets, foldables and in landscape, the picture and its details sit side by side, with no dragging needed. Tap the picture to hide the details and see it full screen.</item>
         <item>• Fixed browsing, search, favorites and Popular after e621 switched to its new posts API format.\n• Tags in the new Contributors category now show up in their own section on a post.\n• Your own up/down votes now show correctly on posts and comments.</item>
         <item>• Redesigned multi-select in Browse and Favorites: long-press a thumbnail to select it, then keep dragging to sweep up a whole run of posts (the grid scrolls when you reach the edge).\n• A new top bar shows the count and a Select all button; a floating bar along the bottom holds Favorite, Unfavorite, Upvote, Add to set, Download and Recover, each only lit when it would do something.\n• Selected posts shrink into a tinted frame with a check mark, and unfavoriting in bulk now asks first.</item>
